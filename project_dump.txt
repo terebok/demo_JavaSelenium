@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-11-28 15:46:28
+# Сгенерировано: 2026-11-28 17:56:17
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -153,6 +153,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV CHROME_BIN=/usr/bin/google-chrome
 ENV CHROMEDRIVER=/usr/local/bin/chromedriver
 ENV SE_OFFLINE=true
+ENV HEADLESS=true
 
 # Рабочий каталог
 WORKDIR /app
@@ -838,7 +839,7 @@ public class DriverFactory {
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--start-maximized");
         options.addArguments("--disable-notifications");
-        //       options.addArguments("--headless=new");
+        // options.addArguments("--headless=new");
         // Изменено: аргумент headless удален для явного запуска браузера
         options.addArguments("--window-size=1920,1080");
         options.addArguments("--no-sandbox");

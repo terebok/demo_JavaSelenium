@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV CHROME_BIN=/usr/bin/google-chrome
 ENV CHROMEDRIVER=/usr/local/bin/chromedriver
 ENV SE_OFFLINE=true
+ENV HEADLESS=true
 
 # Рабочий каталог
 WORKDIR /app
