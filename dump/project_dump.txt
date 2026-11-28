@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-11-29 00:30:28
+# Сгенерировано: 2026-11-29 02:09:45
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -9,6 +9,9 @@
 ├── .github/
 │   └── workflows/
 │       └── daily_run.yml
+├── dump/
+│   ├── ProjectRestorer.java
+│   └── restore_project.py
 ├── src/
 │   ├── main/
 │   │   └── java/
@@ -249,8 +252,8 @@ public class WebUi {
         if (text == null || text.isEmpty()) return text;
 
         text = text.replace("[[MASK_3]]", "[[MASK]]");
+        text = text.replace("[[MASK_5]]", "[[MASK]]");
         text = text.replace("[[MASK_6]]", "[[MASK]]");
-        text = text.replace("[[MASK_7]]", "[[MASK]]");
 
         if (!projectRootPath.isEmpty()) {
             text = text.replace(projectRootPath, "[[PROJECT_ROOT]]");
@@ -588,7 +591,7 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "[[LOCAL_PATH_9]]");
+                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "[[LOCAL_PATH_7]]");
                     pbStart.start();
 
                     synchronized (logBuffer) {
@@ -860,6 +863,389 @@ EXPOSE 8080
 CMD ["java", "WebUi.java"]
 ```
 
+### ФАЙЛ: dump/ProjectRestorer.java
+```
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 100% аналог restore_project.py на Java.
+ * Восстанавливает проект из обезличенного дампа, используя словарь меток.
+ */
+public class ProjectRestorer {
+
+    private static final Path DUMP_DIR = Paths.get("dump").toAbsolutePath().normalize();
+    private static final Path TARGET_DIR = Paths.get(".").toAbsolutePath().normalize();
+
+    private static final Path DUMP_FILE = DUMP_DIR.resolve("project_dump.txt");
+    private static final Path KEYS_FILE = DUMP_DIR.resolve("project_dump_keys.txt");
+
+    private static final String FILE_HEADER = "### ФАЙЛ:";
+    private static final String CONTENT_HEADER = "## СОДЕРЖИМОЕ ФАЙЛОВ";
+
+    static class ParsedFile {
+        String pathStr;
+        String marker;
+        String content;
+
+        public ParsedFile(String pathStr, String marker, String content) {
+            this.pathStr = pathStr;
+            this.marker = marker;
+            this.content = content;
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            if (!Files.isRegularFile(DUMP_FILE)) {
+                System.err.println("Дамп не найден: " + DUMP_FILE);
+                System.exit(1);
+            }
+
+            Map<String, String> mapping = loadMapping(KEYS_FILE);
+            String text = Files.readString(DUMP_FILE, StandardCharsets.UTF_8);
+
+            List<ParsedFile> files = parseDump(text);
+
+            Files.createDirectories(TARGET_DIR);
+
+            int created = 0;
+            int skipped = 0;
+            int errors = 0;
+
+            for (ParsedFile file : files) {
+                if (file.marker != null && !file.marker.isEmpty()) {
+                    System.out.println("[SKIP] " + file.pathStr + "  (" + file.marker + ")");
+                    skipped++;
+                    continue;
+                }
+
+                String realRelPath = replaceMasks(file.pathStr, mapping);
+                String realContent = replaceMasks(file.content, mapping);
+
+                try {
+                    Path dst = safeTarget(TARGET_DIR, realRelPath);
+                    if (dst.getParent() != null) {
+                        Files.createDirectories(dst.getParent());
+                    }
+                    Files.writeString(dst, realContent, StandardCharsets.UTF_8);
+                    System.out.println("[OK  ] " + realRelPath);
+                    created++;
+                } catch (Exception e) {
+                    System.out.println("[ERR ] " + e.getMessage());
+                    errors++;
+                }
+            }
+
+            System.out.println("============================================================");
+            System.out.println("Создано файлов: " + created);
+            System.out.println("Пропущено:      " + skipped);
+            System.out.println("Ошибок:         " + errors);
+
+        } catch (Exception e) {
+            System.err.println("Критическая ошибка: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    private static Map<String, String> loadMapping(Path keysFile) throws IOException {
+        Map<String, String> mapping = new HashMap<>();
+        if (!Files.isRegularFile(keysFile)) {
+            System.out.println("Внимание: Файл ключей " + keysFile + " не найден. Метки не будут заменены.");
+            return mapping;
+        }
+
+        List<String> lines = Files.readAllLines(keysFile, StandardCharsets.UTF_8);
+        for (String line : lines) {
+            line = line.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("=")) {
+                continue;
+            }
+            int eqIdx = line.indexOf('=');
+            if (eqIdx != -1) {
+                String mask = line.substring(0, eqIdx).trim();
+                String original = line.substring(eqIdx + 1).trim();
+                mapping.put(mask, original);
+            }
+        }
+        return mapping;
+    }
+
+    private static String replaceMasks(String text, Map<String, String> mapping) {
+        if (text == null || text.isEmpty() || mapping.isEmpty()) {
+            return text;
+        }
+        for (Map.Entry<String, String> entry : mapping.entrySet()) {
+            text = text.replace(entry.getKey(), entry.getValue());
+        }
+        return text;
+    }
+
+    private static List<ParsedFile> parseDump(String text) throws IOException {
+        BufferedReader reader = new BufferedReader(new StringReader(text));
+        List<String> lines = new ArrayList<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            lines.add(line);
+        }
+
+        int start = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).trim().equals(CONTENT_HEADER)) {
+                start = i;
+                break;
+            }
+        }
+        if (start == -1) {
+            throw new RuntimeException("В дампе не найден раздел '## СОДЕРЖИМОЕ ФАЙЛОВ'");
+        }
+
+        List<ParsedFile> files = new ArrayList<>();
+        int i = start + 1;
+
+        while (i < lines.size()) {
+            String curLine = lines.get(i);
+            if (!curLine.startsWith(FILE_HEADER)) {
+                i++;
+                continue;
+            }
+
+            String rawTitle = curLine.substring(FILE_HEADER.length()).trim();
+            String pathStr = rawTitle;
+            String marker = null;
+
+            Matcher m = Pattern.compile("^(.*?)\\s*\\[(.*?)\\]\\s*$").matcher(rawTitle);
+            if (m.find()) {
+                pathStr = m.group(1).trim();
+                marker = m.group(2).trim();
+            }
+
+            i++;
+            if (i < lines.size() && lines.get(i).trim().startsWith("```")) {
+                i++;
+            }
+
+            StringBuilder contentSb = new StringBuilder();
+            boolean firstLine = true;
+
+            while (i < lines.size()) {
+                String cur = lines.get(i);
+                if (cur.trim().equals("```")) {
+                    int k = i + 1;
+                    while (k < lines.size() && lines.get(k).trim().isEmpty()) {
+                        k++;
+                    }
+                    if (k >= lines.size() || lines.get(k).startsWith(FILE_HEADER) || lines.get(k).startsWith("=")) {
+                        i++;
+                        while (i < lines.size() && lines.get(i).trim().isEmpty()) {
+                            i++;
+                        }
+                        break;
+                    }
+                }
+                if (!firstLine) {
+                    contentSb.append("\n");
+                }
+                contentSb.append(cur);
+                firstLine = false;
+                i++;
+            }
+
+            files.add(new ParsedFile(pathStr, marker, contentSb.toString()));
+        }
+
+        return files;
+    }
+
+    private static Path safeTarget(Path targetDir, String relPath) {
+        String normPath = relPath.replace("\\", "/").replaceFirst("^/+", "");
+
+        if (normPath.matches("^[A-Za-z]:.*")) {
+            throw new IllegalArgumentException("Абсолютный путь запрещён: " + relPath);
+        }
+
+        Path rel = Paths.get(normPath);
+        for (Path part : rel) {
+            if (part.toString().equals("..")) {
+                throw new IllegalArgumentException("Выход за пределы каталога запрещён: " + relPath);
+            }
+        }
+
+        Path dst = targetDir.resolve(rel).normalize().toAbsolutePath();
+        Path absTarget = targetDir.normalize().toAbsolutePath();
+
+        if (!dst.startsWith(absTarget)) {
+            throw new IllegalArgumentException("Путь вне целевого каталога: " + relPath);
+        }
+
+        return dst;
+    }
+}
+```
+
+### ФАЙЛ: dump/restore_project.py
+```
+#!/usr/bin/env python3
+"""Восстанавливает проект из дампа, расшифровывая метки обезличивания."""
+
+import re
+from pathlib import Path
+
+# ==== НАСТРОЙКИ ====
+
+DUMP_DIR = Path(__file__).resolve().parent
+TARGET_DIR = DUMP_DIR.parent
+
+DUMP_FILE = DUMP_DIR / "project_dump.txt"
+KEYS_FILE = DUMP_DIR / "project_dump_keys.txt"
+# ===================
+
+FILE_HEADER = "### ФАЙЛ:"
+CONTENT_HEADER = "## СОДЕРЖИМОЕ ФАЙЛОВ"
+
+def load_mapping(keys_file: Path) -> dict:
+    """Читает файл ключей и возвращает словарь для расшифровки меток."""
+    mapping = {}
+    if not keys_file.is_file():
+        print(f"Внимание: Файл ключей {keys_file} не найден. Метки не будут заменены.")
+        return mapping
+
+    for line in keys_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith("="):
+            continue
+        if "=" in line:
+            mask, original = line.split("=", 1)
+            mapping[mask.strip()] = original.strip()
+    return mapping
+
+def replace_masks(text: str, mapping: dict) -> str:
+    """Заменяет все метки в тексте на оригинальные значения из словаря."""
+    if not text or not mapping:
+        return text
+    
+    for mask, original in mapping.items():
+        text = text.replace(mask, original)
+        
+    return text
+
+def parse_dump(text: str):
+    """Парсит текст дампа и извлекает пути файлов, маркеры и их содержимое."""
+    lines = text.splitlines()
+    try:
+        start = next(i for i, l in enumerate(lines) if l.strip() == CONTENT_HEADER)
+    except StopIteration:
+        raise SystemExit("В дампе не найден раздел '## СОДЕРЖИМОЕ ФАЙЛОВ'")
+
+    i = start + 1
+    files = []
+
+    while i < len(lines):
+        line = lines[i]
+        if not line.startswith(FILE_HEADER):
+            i += 1
+            continue
+
+        raw_title = line[len(FILE_HEADER):].strip()
+        marker = None
+        m = re.match(r"^(.*?)\s*\[(.*?)\]\s*$", raw_title)
+        if m:
+            path_str = m.group(1).strip()
+            marker = m.group(2).strip()
+        else:
+            path_str = raw_title
+
+        i += 1
+        if i < len(lines) and lines[i].lstrip().startswith("```"):
+            i += 1
+
+        content_lines = []
+        while i < len(lines):
+            cur = lines[i]
+            if cur == "```":
+                k = i + 1
+                while k < len(lines) and lines[k].strip() == "":
+                    k += 1
+                if k >= len(lines) or lines[k].startswith(FILE_HEADER) or lines[k].startswith("="):
+                    i += 1
+                    while i < len(lines) and lines[i].strip() == "":
+                        i += 1
+                    break
+            content_lines.append(cur)
+            i += 1
+
+        files.append((path_str, marker, "\n".join(content_lines)))
+
+    return files
+
+def safe_target(target_dir: Path, rel_path: str) -> Path:
+    """Проверяет безопасность пути, чтобы файлы не записались вне целевого каталога."""
+    rel_path = rel_path.replace("\\", "/").lstrip("/")
+    if re.match(r"^[A-Za-z]:", rel_path):
+        raise ValueError(f"Абсолютный путь запрещён: {rel_path}")
+    if ".." in Path(rel_path).parts:
+        raise ValueError(f"Выход за пределы каталога запрещён: {rel_path}")
+    dst = (target_dir / rel_path).resolve()
+    if target_dir.resolve() not in dst.parents and dst != target_dir.resolve():
+        raise ValueError(f"Путь вне целевого каталога: {rel_path}")
+    return dst
+
+def main():
+    dump_file = Path(DUMP_FILE)
+    keys_file = Path(KEYS_FILE)
+    target_dir = Path(TARGET_DIR)
+
+    if not dump_file.is_file():
+        raise SystemExit(f"Дамп не найден: {dump_file.resolve()}")
+
+    mapping = load_mapping(keys_file)
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    text = dump_file.read_text(encoding="utf-8", errors="replace")
+    files = parse_dump(text)
+
+    created = skipped = errors = 0
+
+    for rel_path, marker, content in files:
+        if marker:
+            print(f"[SKIP] {rel_path}  ({marker})")
+            skipped += 1
+            continue
+
+        real_rel_path = replace_masks(rel_path, mapping)
+        real_content = replace_masks(content, mapping)
+
+        try:
+            dst = safe_target(target_dir, real_rel_path)
+        except ValueError as e:
+            print(f"[ERR ] {e}")
+            errors += 1
+            continue
+
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with open(dst, "w", encoding="utf-8", newline="\n") as f:
+            f.write(real_content)
+            
+        print(f"[OK  ] {real_rel_path}")
+        created += 1
+
+    print("=" * 60)
+    print(f"Создано файлов: {created}")
+    print(f"Пропущено:      {skipped}")
+    print(f"Ошибок:         {errors}")
+
+if __name__ == "__main__":
+    main()
+```
+
 ### ФАЙЛ: list_code_project.py
 ```
 import datetime
@@ -883,11 +1269,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
+    "[[MASK_8]]",
     "[[MASK_5]]",
-    "[[MASK_6]]",
     "[[MASK_3]]",
     "[[MASK_4]]",
-    "[[MASK_7]]"
+    "[[MASK_6]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1079,7 +1465,7 @@ if __name__ == "__main__":
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_8]]</aspectj.version>
+        <aspectj.version>[[IP_9]]</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -1332,7 +1718,54 @@ if __name__ == "__main__":
 ### ФАЙЛ: run_webui.bat
 ```
 @echo off
-cd /d "%~dp0"
+:: Если скрипт запущен без параметров, копируем его во временную папку и запускаем оттуда.
+:: Это защищает от внезапного закрытия окна, так как ProjectRestorer может перезаписать текущий bat-файл.
+if "%~1"=="" (
+    copy "%~f0" "%TEMP%\run_webui_tmp.bat" >nul
+    call "%TEMP%\run_webui_tmp.bat" "%~dp0"
+    del "%TEMP%\run_webui_tmp.bat"
+    exit /b
+)
+
+:: Переходим в каталог проекта
+cd /d "%~1"
+
+:: Если pom.xml существует, значит проект уже развернут, переходим к запуску
+if exist "pom.xml" goto start_app
+
+:: Проверяем наличие файлов дампа
+if not exist "dump\project_dump.txt" goto no_dump
+if not exist "dump\project_dump_keys.txt" goto no_keys
+
+echo Восстановление проекта из дампа...
+:: Запуск Python-скрипта (закомментирован)
+:: python dump\restore_project.py
+
+:: Запуск Java-аналога из папки dump
+java dump\ProjectRestorer.java
+if errorlevel 1 goto restore_error
+
+:: Небольшая пауза для синхронизации файловой системы
+timeout /t 1 >nul
+goto start_app
+
+:no_dump
+echo Файлы дампа не найдены в папке dump!
+pause
+exit /b
+
+:no_keys
+echo Файл ключей не найден в папке dump!
+pause
+exit /b
+
+:restore_error
+echo Ошибка при восстановлении проекта!
+pause
+exit /b
+
+:start_app
+echo Запуск WebUI...
 java WebUi.java
 pause
 ```
@@ -1497,13 +1930,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_9]]",
+            "[[LOCAL_PATH_7]]",
             "[[MASK_2]]",
+            "[[MASK_8]]",
             "[[MASK_5]]",
-            "[[MASK_6]]",
             "[[MASK_3]]",
             "[[MASK_4]]",
-            "[[MASK_7]]"
+            "[[MASK_6]]"
     ));
 
     static {
@@ -1529,8 +1962,8 @@ public class ProjectDumper {
 
     public void generateDump() throws IOException {
         Path root = Paths.get("").toAbsolutePath().normalize();
-        Path outputFile = root.resolve("project_dump.txt");
-        Path mappingFile = root.resolve("project_dump_keys.txt");
+        Path outputFile = root.resolve("dump/project_dump.txt");
+        Path mappingFile = root.resolve("dump/project_dump_keys.txt");
 
         List<String> outLines = new ArrayList<>();
         outLines.add("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ");
@@ -1736,7 +2169,7 @@ public class ApiTest {
     @Test(description = "Проверка доступности главной страницы SauceDemo через HTTP GET")
     @Story("API-001")
     public void testMainPageAvailability() {
-        RestAssured.baseURI = "[[MASK_5]]";
+        RestAssured.baseURI = "[[MASK_8]]";
 
         Response response = given()
                 .when()
@@ -1812,15 +2245,15 @@ public class LoginTest {
 
     @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]")
     @Story("TC-AUTH-001")
-    @Description("Открыть сайт, ввести [[MASK_4]]/[[MASK_7]], нажать Login, проверить переход на inventory.html и заголовок Products")
+    @Description("Открыть сайт, ввести [[MASK_4]]/[[MASK_6]], нажать Login, проверить переход на inventory.html и заголовок Products")
     public void testSuccessfulLogin() {
         InventoryPage inventoryPage = loginPage
-                .open("[[MASK_5]]")
+                .open("[[MASK_8]]")
                 .enterUsername("[[MASK_4]]")
-                .enterPassword("[[MASK_7]]")
+                .enterPassword("[[MASK_6]]")
                 .clickLogin();
 
-        Assert.assertEquals(inventoryPage.getCurrentUrl(), "[[MASK_5]]/inventory.html");
+        Assert.assertEquals(inventoryPage.getCurrentUrl(), "[[MASK_8]]/inventory.html");
         Assert.assertEquals(inventoryPage.getPageTitle(), "Products");
         Assert.assertTrue(inventoryPage.isInventoryListDisplayed());
     }
@@ -1834,10 +2267,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_5]]
+base.url=[[MASK_8]]
 standard.username=[[MASK_4]]
-standard.password=[[MASK_7]]
-inventory.url=[[MASK_5]]/inventory.html
+standard.password=[[MASK_6]]
+inventory.url=[[MASK_8]]/inventory.html
 products.title=Products
 ```
 
@@ -1860,4 +2293,4 @@ products.title=Products
 ```
 
 ================================================================================
-# ИТОГО ФАЙЛОВ В ДАМПЕ: 18
+# ИТОГО ФАЙЛОВ В ДАМПЕ: 20

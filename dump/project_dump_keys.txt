@@ -6,8 +6,8 @@
 [[MASK_2]] = https://terebok.github.io/demo_JavaSelenium/
 [[MASK_3]] = terebok
 [[MASK_4]] = standard_user
-[[MASK_5]] = https://www.saucedemo.com
-[[MASK_6]] = demo_JavaSelenium
-[[MASK_7]] = secret_sauce
-[[IP_8]] = 1.9.22.1
-[[LOCAL_PATH_9]] = C:\\AT_Project\\[[MASK_6]]
+[[MASK_5]] = demo_JavaSelenium
+[[MASK_6]] = secret_sauce
+[[LOCAL_PATH_7]] = C:\\AT_Project\\[[MASK_5]]
+[[MASK_8]] = https://www.saucedemo.com
+[[IP_9]] = 1.9.22.1

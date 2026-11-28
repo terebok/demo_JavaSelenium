@@ -58,8 +58,8 @@ public class ProjectDumper {
 
     public void generateDump() throws IOException {
         Path root = Paths.get("").toAbsolutePath().normalize();
-        Path outputFile = root.resolve("project_dump.txt");
-        Path mappingFile = root.resolve("project_dump_keys.txt");
+        Path outputFile = root.resolve("dump/project_dump.txt");
+        Path mappingFile = root.resolve("dump/project_dump_keys.txt");
 
         List<String> outLines = new ArrayList<>();
         outLines.add("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ");
