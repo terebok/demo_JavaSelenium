@@ -1,0 +1,244 @@
+package com.saucedemo.utils;
+
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.MalformedInputException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class ProjectDumper {
+
+    private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
+            "target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules"
+    ));
+
+    private static final Set<String> BINARY_EXTS = new HashSet<>(Arrays.asList(
+            ".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class", ".so", ".exe", ".dll", ".zip"
+    ));
+
+    // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
+    private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
+            "C:\\AT_Project\\demo_JavaSelenium",
+            "https://terebok.github.io/demo_JavaSelenium/",
+            "https://www.saucedemo.com",
+            "demo_JavaSelenium",
+            "terebok",
+            "standard_user",
+            "secret_sauce"
+    ));
+
+    static {
+        EXACT_MATCHES.sort((a, b) -> Integer.compare(b.length(), a.length()));
+    }
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
+    private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+");
+    private static final Pattern IP_PATTERN = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b");
+
+    private final Map<String, String> mapping = new LinkedHashMap<>();
+    private int counter = 1;
+
+    public static void main(String[] args) {
+        try {
+            new ProjectDumper().generateDump();
+            System.out.println("Дамп успешно сгенерирован.");
+        } catch (Exception e) {
+            System.err.println("Ошибка при генерации дампа: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    public void generateDump() throws IOException {
+        Path root = Paths.get("").toAbsolutePath().normalize();
+        Path outputFile = root.resolve("project_dump.txt");
+        Path mappingFile = root.resolve("project_dump_keys.txt");
+
+        List<String> outLines = new ArrayList<>();
+        outLines.add("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ");
+
+        String safeRootStr = maskText(root.toString(), "MASK");
+        outLines.add("# Корневой каталог: " + safeRootStr);
+
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        outLines.add("# Сгенерировано: " + LocalDateTime.now().format(dtf));
+        outLines.add("=".repeat(80));
+        outLines.add("");
+
+        outLines.add("## ДЕРЕВО КАТАЛОГОВ");
+        outLines.add("```text");
+        outLines.add(safeRootStr + "/");
+        printTree(root, "", outLines);
+        outLines.add("```");
+        outLines.add("");
+        outLines.add("=".repeat(80));
+        outLines.add("");
+
+        outLines.add("## СОДЕРЖИМОЕ ФАЙЛОВ");
+        outLines.add("");
+
+        List<Path> allFiles = new ArrayList<>();
+        collectFiles(root, allFiles);
+        // Сортируем так же, как это делает Python (sorted(root.rglob("*")))
+        allFiles.sort(Comparator.comparing(Path::toString));
+
+        int count = 0;
+        for (Path path : allFiles) {
+            Path rel = root.relativize(path);
+            if (path.equals(outputFile) || path.equals(mappingFile)) {
+                continue;
+            }
+
+            String safeRel = maskText(rel.toString().replace("\\", "/"), "MASK");
+            String ext = getFileExtension(path.getFileName().toString()).toLowerCase();
+
+            if (BINARY_EXTS.contains(ext)) {
+                outLines.add("### ФАЙЛ: " + safeRel + "  [пропущен: двоичный]");
+                outLines.add("");
+                continue;
+            }
+
+            String content;
+            try {
+                content = Files.readString(path, StandardCharsets.UTF_8);
+            } catch (MalformedInputException e) {
+                try {
+                    content = Files.readString(path, Charset.forName("windows-1251"));
+                } catch (Exception ex) {
+                    outLines.add("### ФАЙЛ: " + safeRel + "  [нет доступа]");
+                    outLines.add("");
+                    continue;
+                }
+            } catch (IOException e) {
+                outLines.add("### ФАЙЛ: " + safeRel + "  [нет доступа]");
+                outLines.add("");
+                continue;
+            }
+
+            String safeContent = maskText(content, "MASK");
+
+            outLines.add("### ФАЙЛ: " + safeRel);
+            outLines.add("```");
+            outLines.add(safeContent);
+            outLines.add("```");
+            outLines.add("");
+            count++;
+        }
+
+        outLines.add("=".repeat(80));
+        outLines.add("# ИТОГО ФАЙЛОВ В ДАМПЕ: " + count);
+
+        Files.write(outputFile, String.join("\n", outLines).getBytes(StandardCharsets.UTF_8));
+
+        List<String> keyLines = new ArrayList<>();
+        keyLines.add("# СЛОВАРЬ ОБЕЗЛИЧЕННЫХ ДАННЫХ");
+        keyLines.add("# Формат: [МЕТКА] = ОРИГИНАЛЬНОЕ ЗНАЧЕНИЕ");
+        keyLines.add("=".repeat(80));
+        keyLines.add("");
+        for (Map.Entry<String, String> entry : mapping.entrySet()) {
+            keyLines.add(entry.getKey() + " = " + entry.getValue());
+        }
+        Files.write(mappingFile, String.join("\n", keyLines).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void printTree(Path directory, String prefix, List<String> lines) throws IOException {
+        List<Path> entries = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
+            for (Path entry : stream) {
+                if (!SKIP_DIRS.contains(entry.getFileName().toString()) && !Files.isSymbolicLink(entry)) {
+                    entries.add(entry);
+                }
+            }
+        }
+
+        // Сортировка: сначала папки, потом файлы, внутри по алфавиту без учета регистра
+        entries.sort((a, b) -> {
+            boolean aIsDir = Files.isDirectory(a);
+            boolean bIsDir = Files.isDirectory(b);
+            if (aIsDir != bIsDir) return aIsDir ? -1 : 1;
+            return a.getFileName().toString().toLowerCase().compareTo(b.getFileName().toString().toLowerCase());
+        });
+
+        for (int i = 0; i < entries.size(); i++) {
+            Path entry = entries.get(i);
+            boolean isLast = (i == entries.size() - 1);
+            String connector = isLast ? "└── " : "├── ";
+            String suffix = Files.isDirectory(entry) ? "/" : "";
+
+            String safeName = maskText(entry.getFileName().toString(), "MASK");
+            lines.add(prefix + connector + safeName + suffix);
+
+            if (Files.isDirectory(entry)) {
+                String extension = isLast ? "    " : "│   ";
+                printTree(entry, prefix + extension, lines);
+            }
+        }
+    }
+
+    private void collectFiles(Path dir, List<Path> files) throws IOException {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path entry : stream) {
+                if (Files.isDirectory(entry)) {
+                    if (!SKIP_DIRS.contains(entry.getFileName().toString()) && !Files.isSymbolicLink(entry)) {
+                        collectFiles(entry, files);
+                    }
+                } else if (Files.isRegularFile(entry) && !Files.isSymbolicLink(entry)) {
+                    files.add(entry);
+                }
+            }
+        }
+    }
+
+    private String maskText(String text, String defaultLabel) {
+        if (text == null || text.isEmpty()) return text;
+
+        for (String match : EXACT_MATCHES) {
+            if (text.contains(match)) {
+                text = text.replace(match, getMask(match, defaultLabel));
+            }
+        }
+
+        text = applyRegex(text, EMAIL_PATTERN, "EMAIL");
+        text = applyRegex(text, LOCAL_PATH_PATTERN, "LOCAL_PATH");
+        text = applyRegex(text, IP_PATTERN, "IP");
+
+        return text;
+    }
+
+    private String applyRegex(String text, Pattern pattern, String label) {
+        Matcher matcher = pattern.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        while (matcher.find()) {
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(getMask(matcher.group(), label)));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
+
+    private String getMask(String original, String label) {
+        for (Map.Entry<String, String> entry : mapping.entrySet()) {
+            if (entry.getValue().equals(original)) {
+                return entry.getKey();
+            }
+        }
+        String mask = "[[" + label + "_" + counter + "]]";
+        mapping.put(mask, original);
+        counter++;
+        return mask;
+    }
+
+    private String getFileExtension(String fileName) {
+        int dotIndex = fileName.lastIndexOf('.');
+        if (dotIndex > 0 && dotIndex < fileName.length() - 1) {
+            return fileName.substring(dotIndex);
+        }
+        return "";
+    }
+}

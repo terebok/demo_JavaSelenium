@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /**
  * Встроенный веб-сервер для управления запуском автотестов,
- * просмотра логов, обезличивания данных, работы с Git и Docker.
+ * просмотра логов, обезличивания данных, работы с Git, Docker и генерации дампов.
  */
 public class WebUi {
 
@@ -37,6 +37,7 @@ public class WebUi {
         server.createContext("/clear", WebUi::handleClear); // Очистка лога
         server.createContext("/git-push", WebUi::handleGit); // Выполнение Git-операций
         server.createContext("/docker-build", WebUi::handleDockerBuild); // Сборка и запуск Docker
+        server.createContext("/dump", WebUi::handleDump); // Генерация дампа проекта
         server.createContext("/allure", WebUi::handleAllure); // Раздача файлов отчета Allure
 
         // Запускаем сервер.
@@ -70,7 +71,7 @@ public class WebUi {
         if (text == null || text.isEmpty()) return text;
 
         text = text.replace("terebok", "[[MASK]]");
-        text = text.replace("standard_user", "[[MASK]]");
+        text = text.replace("demo_JavaSelenium", "[[MASK]]");
         text = text.replace("secret_sauce", "[[MASK]]");
 
         if (!projectRootPath.isEmpty()) {
@@ -101,9 +102,10 @@ public class WebUi {
         boolean inDocker = isRunningInDocker();
         String envStatus = inDocker ? " (Docker)" : " (Local)";
 
-        // Кнопки Git и Docker добавляются в HTML только если запущено локально.
+        // Кнопки Git, Docker и Dump добавляются в HTML только если запущено локально.
         String gitButtonHtml = !inDocker ? "<button type='button' id='gitBtn' disabled>->Git</button>" : "";
         String dockerButtonHtml = !inDocker ? "<button type='button' id='dockerBtn' disabled>->Docker</button>" : "";
+        String dumpButtonHtml = !inDocker ? "<button type='button' id='dumpBtn' disabled>->Dump</button>" : "";
 
         String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>SauceDemo Tests" + envStatus + "</title>"
                 + "<style>pre{background:#f4f4f4;padding:10px;height:400px;overflow:auto;}</style></head><body>"
@@ -118,6 +120,7 @@ public class WebUi {
                 + "<button type='button' id='copyBtn' disabled>Копировать лог</button>"
                 + gitButtonHtml
                 + dockerButtonHtml
+                + dumpButtonHtml
                 + "</div>"
                 + "<p id='s'>Статус: ожидание</p>"
                 + "<div id='reportLink' style='display:none; margin-top: 10px;'><a id='allureLink' href='/allure' target='_blank' style='font-size: 18px; font-weight: bold; pointer-events: none; opacity: 0.5;'>Открыть отчет Allure</a></div>"
@@ -129,6 +132,7 @@ public class WebUi {
                 + "var clearBtn=document.getElementById('clearBtn');"
                 + "var gitBtn=document.getElementById('gitBtn');"
                 + "var dockerBtn=document.getElementById('dockerBtn');"
+                + "var dumpBtn=document.getElementById('dumpBtn');"
                 + "var rLink=document.getElementById('reportLink');"
                 + "document.querySelectorAll('input[name=t]').forEach(function(cb){cb.addEventListener('change',function(){var checked=document.querySelectorAll('input[name=t]:checked').length;btn.disabled=isRunning||(checked===0);});});"
                 + "btn.onclick=function(){"
@@ -149,6 +153,7 @@ public class WebUi {
                 + "});};"
                 + "if(gitBtn){gitBtn.onclick=function(){fetch('/git-push', {method: 'POST'});};}"
                 + "if(dockerBtn){dockerBtn.onclick=function(){fetch('/docker-build', {method: 'POST'});};}"
+                + "if(dumpBtn){dumpBtn.onclick=function(){fetch('/dump', {method: 'POST'});};}"
                 + "setInterval(function(){"
                 + "fetch('/status').then(r=>r.text()).then(t=>{"
                 + "document.getElementById('s').innerText='Статус: '+t;"
@@ -164,6 +169,7 @@ public class WebUi {
                 + "copyBtn.disabled = isRunning || !hasLog;"
                 + "if(gitBtn){gitBtn.disabled = isRunning;}"
                 + "if(dockerBtn){dockerBtn.disabled = isRunning;}"
+                + "if(dumpBtn){dumpBtn.disabled = isRunning;}"
                 + "var allureLink = document.getElementById('allureLink');"
                 + "if(!hasLog){allureLink.style.pointerEvents='none';allureLink.style.opacity='0.5';}else{allureLink.style.pointerEvents='auto';allureLink.style.opacity='1';}"
                 + "});"
@@ -325,8 +331,57 @@ public class WebUi {
         send(ex, 200, "запущено");
     }
 
+    /**
+     * Обработчик генерации дампа проекта с помощью ProjectDumper.java.
+     */
+    private static void handleDump(HttpExchange ex) throws IOException {
+        if (running) { send(ex, 200, "уже выполняется"); return; }
+        running = true;
+        synchronized (logBuffer) {
+            logBuffer.setLength(0);
+        }
 
-    // ------------------------------------------------------------------------------------
+        new Thread(() -> {
+            try {
+                boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
+
+                // Запускаем Java-файл ProjectDumper напрямую (поддерживается в Java 11+)
+                ProcessBuilder dumpPb = isWindows
+                        ? new ProcessBuilder("cmd", "/c", "java", "src/main/java/com/saucedemo/utils/ProjectDumper.java")
+                        : new ProcessBuilder("java", "src/main/java/com/saucedemo/utils/ProjectDumper.java");
+
+                dumpPb.directory(new File("."));
+                dumpPb.redirectErrorStream(true);
+                Process p = dumpPb.start();
+
+                // Читаем вывод процесса построчно и добавляем в буфер лога.
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        synchronized (logBuffer) {
+                            logBuffer.append(line).append("\n");
+                        }
+                        System.out.println(line);
+                    }
+                }
+                p.waitFor();
+
+                synchronized (logBuffer) {
+                    logBuffer.append("Генерация дампа завершена.\n");
+                }
+
+            } catch (Exception e) {
+                synchronized (logBuffer) {
+                    logBuffer.append("Ошибка при генерации дампа: ").append(e.getMessage()).append("\n");
+                }
+                e.printStackTrace();
+            } finally {
+                running = false;
+            }
+        }).start();
+        send(ex, 200, "запущено");
+    }
+
     /**
      * Обработчик сборки и запуска Docker-контейнера.
      */
@@ -347,25 +402,7 @@ public class WebUi {
                     return;
                 }
 
-                File driverFactory = new File("src/main/java/com/saucedemo/utils/DriverFactory.java");
-
-// 1. Раскомментирование headless в DriverFactory.java
-                if (driverFactory.exists()) {
-                    String content = Files.readString(driverFactory.toPath());
-                    String newContent = content.replaceAll("//\\s*options\\.addArguments\\(\"--headless=new\"\\);", "options.addArguments(\"--headless=new\");");
-                    if (!content.equals(newContent)) {
-                        Files.writeString(driverFactory.toPath(), newContent);
-                        synchronized (logBuffer) {
-                            logBuffer.append("В DriverFactory.java сняты комментарии с options.addArguments(\"--headless=new\"); и файл сохранен.\n");
-                        }
-                    } else {
-                        synchronized (logBuffer) {
-                            logBuffer.append("В DriverFactory.java не найдено закомментированной строки headless для снятия комментариев.\n");
-                        }
-                    }
-                }
-
-// 2. Проверка и запуск Docker Desktop
+                // 1. Проверка и запуск Docker Desktop
                 synchronized (logBuffer) {
                     logBuffer.append("Проверка запущен ли Docker...\n");
                 }
@@ -373,7 +410,7 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe");
+                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "C:\\AT_Project\\demo_JavaSelenium");
                     pbStart.start();
 
                     synchronized (logBuffer) {
@@ -396,7 +433,7 @@ public class WebUi {
                     logBuffer.append("Docker запущен. Сборка образа...\n");
                 }
 
-// 3. Сборка образа
+                // 2. Сборка образа
                 ProcessBuilder buildPb = new ProcessBuilder("cmd", "/c", "docker", "build", "-t", "saucedemo-autotests", ".");
                 buildPb.directory(new File("."));
                 buildPb.redirectErrorStream(true);
@@ -414,19 +451,7 @@ public class WebUi {
                     logBuffer.append("Сборка завершена.\n");
                 }
 
-// 4. Возврат DriverFactory.java в исходное состояние
-                if (driverFactory.exists()) {
-                    String content = Files.readString(driverFactory.toPath());
-                    String newContent = content.replace("options.addArguments(\"--headless=new\");", "// options.addArguments(\"--headless=new\");");
-                    if (!content.equals(newContent)) {
-                        Files.writeString(driverFactory.toPath(), newContent);
-                        synchronized (logBuffer) {
-                            logBuffer.append("В DriverFactory.java проставлены комментарии обратно на options.addArguments(\"--headless=new\"); и файл сохранен.\n");
-                        }
-                    }
-                }
-
-// 5. Открытие cmd с прописанной командой (без автоматического запуска)
+                // 3. Открытие cmd с прописанной командой (без автоматического запуска)
                 synchronized (logBuffer) {
                     logBuffer.append("Открытие окна cmd с командой запуска контейнера...\n");
                 }
@@ -448,8 +473,6 @@ public class WebUi {
         }).start();
         send(ex, 200, "запущено");
     }
-    // ------------------------------------------------------------------------------------
-
 
     /**
      * Вспомогательный метод для проверки, запущен ли Docker.

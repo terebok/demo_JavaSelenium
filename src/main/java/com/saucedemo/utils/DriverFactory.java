@@ -10,11 +10,15 @@ public class DriverFactory {
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--start-maximized");
         options.addArguments("--disable-notifications");
-        // options.addArguments("--headless=new");
-        // Изменено: аргумент headless удален для явного запуска браузера
         options.addArguments("--window-size=1920,1080");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
+
+        // Если запущено в Docker (переменная HEADLESS=true), включаем headless
+        if ("true".equalsIgnoreCase(System.getenv("HEADLESS"))) {
+            options.addArguments("--headless=new");
+        }
+
         return new ChromeDriver(options);
     }
 

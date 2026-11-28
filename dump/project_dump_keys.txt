@@ -1,0 +1,13 @@
+# СЛОВАРЬ ОБЕЗЛИЧЕННЫХ ДАННЫХ
+# Формат: [МЕТКА] = ОРИГИНАЛЬНОЕ ЗНАЧЕНИЕ
+================================================================================
+
+[[MASK_1]] = C:\AT_Project\demo_JavaSelenium
+[[MASK_2]] = https://terebok.github.io/demo_JavaSelenium/
+[[MASK_3]] = terebok
+[[MASK_4]] = standard_user
+[[MASK_5]] = https://www.saucedemo.com
+[[MASK_6]] = demo_JavaSelenium
+[[MASK_7]] = secret_sauce
+[[IP_8]] = 1.9.22.1
+[[LOCAL_PATH_9]] = C:\\AT_Project\\[[MASK_6]]
