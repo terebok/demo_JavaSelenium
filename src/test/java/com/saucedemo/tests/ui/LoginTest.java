@@ -23,7 +23,7 @@ public class LoginTest extends BaseTest {
                 .clickLogin();
 
         Assert.assertEquals(inventoryPage.getCurrentUrl(), props.getProperty("inventory.url"));
-        Assert.assertEquals(inventoryPage.getPageTitle(), "Products");
+        Assert.assertEquals(inventoryPage.getPageTitle(), props.getProperty("products.title"));
         Assert.assertTrue(inventoryPage.isInventoryListDisplayed());
     }
 }

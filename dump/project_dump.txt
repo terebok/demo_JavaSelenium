@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-11-29 21:24:00
+# Сгенерировано: 2026-11-29 22:00:40
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -2325,7 +2325,7 @@ public class LoginTest extends BaseTest {
                 .clickLogin();
 
         Assert.assertEquals(inventoryPage.getCurrentUrl(), props.getProperty("inventory.url"));
-        Assert.assertEquals(inventoryPage.getPageTitle(), "Products");
+        Assert.assertEquals(inventoryPage.getPageTitle(), props.getProperty("products.title"));
         Assert.assertTrue(inventoryPage.isInventoryListDisplayed());
     }
 }
