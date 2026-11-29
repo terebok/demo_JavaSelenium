@@ -1,8 +1,6 @@
-package com.saucedemo.tests;
+package com.saucedemo.tests.ui;
 
 import com.saucedemo.pages.InventoryPage;
-import com.saucedemo.pages.LoginPage;
-// Добавлено: наследование BaseTest — общая инициализация драйвера, props и скриншоты переехали туда
 import io.qameta.allure.Description;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
@@ -14,7 +12,7 @@ import org.testng.annotations.Test;
 @Feature("Авторизация")
 public class LoginTest extends BaseTest {
 
-    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя standard_user")
+    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_8]]")
     @Story("TC-AUTH-001")
     @Description("Открыть сайт, ввести стандартного пользователя, нажать Login, проверить переход на inventory.html и заголовок Products")
     public void testSuccessfulLogin() {

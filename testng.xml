@@ -3,12 +3,12 @@
 <suite name="SauceDemo Suite">
     <test name="UI Tests">
         <classes>
-            <class name="com.saucedemo.tests.LoginTest"/>
+            <class name="com.saucedemo.tests.ui.LoginTest"/>
         </classes>
     </test>
     <test name="API Tests">
         <classes>
-            <class name="com.saucedemo.tests.ApiTest"/>
+            <class name="com.saucedemo.tests.api.ApiTest"/>
         </classes>
     </test>
 </suite>

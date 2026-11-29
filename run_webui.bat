@@ -8,44 +8,54 @@ if "%~1"=="" (
     exit /b
 )
 
-:: Переходим в каталог проекта
+:: Переходим в каталог проекта, переданный первым аргументом.
 cd /d "%~1"
 
-:: Если pom.xml существует, значит проект уже развернут, переходим к запуску
+:: Если pom.xml существует, значит проект уже развернут, переходим к запуску.
 if exist "pom.xml" goto start_app
 
-:: Проверяем наличие файлов дампа
+:: Проверяем наличие файла дампа проекта.
 if not exist "dump\project_dump.txt" goto no_dump
+
+:: Проверяем наличие файла ключей для расшифровки дампа.
 if not exist "dump\project_dump_keys.txt" goto no_keys
 
-echo Восстановление проекта из дампа...
-:: Запуск Python-скрипта (закомментирован)
+:: Выводим сообщение о начале процесса восстановления.
+echo Restoring project from dump...
+:: Запуск Python-скрипта (закомментирован, так как используется Java-аналог).
 :: python dump\restore_project.py
 
-:: Запуск Java-аналога из папки dump
+:: Запуск Java-аналога для восстановления проекта из папки dump.
 java dump\ProjectRestorer.java
+
+:: Если при выполнении Java-кода произошла ошибка, переходим на метку ошибки.
 if errorlevel 1 goto restore_error
 
-:: Небольшая пауза для синхронизации файловой системы
+:: Небольшая пауза для синхронизации файловой системы после записи файлов.
 timeout /t 1 >nul
+:: Переходим к запуску приложения.
 goto start_app
 
+:: Метка: обработка ситуации, когда не найден файл дампа.
 :no_dump
-echo Файлы дампа не найдены в папке dump!
+echo Dump files not found in dump folder!
 pause
 exit /b
 
+:: Метка: обработка ситуации, когда не найден файл ключей.
 :no_keys
-echo Файл ключей не найден в папке dump!
+echo Keys file not found in dump folder!
 pause
 exit /b
 
+:: Метка: обработка ошибки при восстановлении проекта.
 :restore_error
-echo Ошибка при восстановлении проекта!
+echo Restore failed!
 pause
 exit /b
 
+:: Метка: запуск веб-интерфейса.
 :start_app
-echo Запуск WebUI...
+echo Starting WebUI...
 java WebUi.java
 pause

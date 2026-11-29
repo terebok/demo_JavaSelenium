@@ -86,7 +86,6 @@ public class ProjectDumper {
 
         List<Path> allFiles = new ArrayList<>();
         collectFiles(root, allFiles);
-        // Сортируем так же, как это делает Python (sorted(root.rglob("*")))
         allFiles.sort(Comparator.comparing(Path::toString));
 
         int count = 0;
@@ -152,13 +151,12 @@ public class ProjectDumper {
         List<Path> entries = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
             for (Path entry : stream) {
-                if (!SKIP_DIRS.contains(entry.getFileName().toString()) && !Files.isSymbolicLink(entry)) {
+                if (!isSkipped(entry)) {
                     entries.add(entry);
                 }
             }
         }
 
-        // Сортировка: сначала папки, потом файлы, внутри по алфавиту без учета регистра
         entries.sort((a, b) -> {
             boolean aIsDir = Files.isDirectory(a);
             boolean bIsDir = Files.isDirectory(b);
@@ -186,14 +184,30 @@ public class ProjectDumper {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
             for (Path entry : stream) {
                 if (Files.isDirectory(entry)) {
-                    if (!SKIP_DIRS.contains(entry.getFileName().toString()) && !Files.isSymbolicLink(entry)) {
+                    if (!isSkipped(entry)) {
                         collectFiles(entry, files);
                     }
-                } else if (Files.isRegularFile(entry) && !Files.isSymbolicLink(entry)) {
-                    files.add(entry);
+                } else if (Files.isRegularFile(entry)) {
+                    if (!isSkipped(entry)) {
+                        files.add(entry);
+                    }
                 }
             }
         }
+    }
+
+    private boolean isSkipped(Path entry) {
+        if (Files.isSymbolicLink(entry)) {
+            return true;
+        }
+        String name = entry.getFileName().toString();
+        if (SKIP_DIRS.contains(name)) {
+            return true;
+        }
+        if (name.toLowerCase().endsWith(".iml")) {
+            return true;
+        }
+        return false;
     }
 
     private String maskText(String text, String defaultLabel) {
