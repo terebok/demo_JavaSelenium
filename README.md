@@ -6,8 +6,11 @@
 Java 21, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
 
 ## Реализованные авто-тесты
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
+API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
+UI
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя standard_user. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
+
 
 ## Веб-интерфейс (WebUi)
 Проект имеет встроенный веб-сервер (порт 8080), который автоматически определяет среду запуска (Local или Docker) и выводит это в заголовке страницы. Доступные функции:
@@ -51,5 +54,5 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
-Отчет публикуется на GitHub Pages: [[MASK_2]]
+Отчет публикуется на GitHub Pages: https://terebok.github.io/demo_JavaSelenium/
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
