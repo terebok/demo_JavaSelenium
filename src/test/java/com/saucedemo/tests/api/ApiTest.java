@@ -28,9 +28,11 @@ public class ApiTest {
         try (InputStream input = new FileInputStream("src/test/resources/testdata.properties")) {
             props.load(input);
         } catch (IOException e) {
-            e.printStackTrace();
+            // Без файла конфигурации тест не имеет смысла: падаем сразу, а не на NPE в getProperty
+            throw new RuntimeException("Не удалось загрузить src/test/resources/testdata.properties", e);
         }
     }
+
 
     @Test(description = "Проверка доступности главной страницы SauceDemo через HTTP GET")
     @Story("API-001")

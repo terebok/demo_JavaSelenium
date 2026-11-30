@@ -26,7 +26,7 @@ echo Restoring project from dump...
 :: python dump\restore_project.py
 
 :: Запуск Java-аналога для восстановления проекта из папки dump.
-java dump\ProjectRestorer.java
+java -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dstdout.encoding=UTF-8 dump\ProjectRestorer.java
 
 :: Если при выполнении Java-кода произошла ошибка, переходим на метку ошибки.
 if errorlevel 1 goto restore_error
@@ -56,6 +56,7 @@ exit /b
 
 :: Метка: запуск веб-интерфейса.
 :start_app
+chcp 65001 >nul
 echo Starting WebUI...
-java WebUi.java
+java -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dstdout.encoding=UTF-8 WebUi.java
 pause

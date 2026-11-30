@@ -361,8 +361,8 @@ public class WebUi {
 
                 // Запускаем Java-файл ProjectDumper напрямую (поддерживается в Java 11+)
                 ProcessBuilder dumpPb = isWindows
-                        ? new ProcessBuilder("cmd", "/c", "java", "src/main/java/com/saucedemo/utils/ProjectDumper.java")
-                        : new ProcessBuilder("java", "src/main/java/com/saucedemo/utils/ProjectDumper.java");
+                        ? new ProcessBuilder("cmd", "/c", "java", "-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "src/main/java/com/saucedemo/utils/ProjectDumper.java")
+                        : new ProcessBuilder("java", "-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "src/main/java/com/saucedemo/utils/ProjectDumper.java");
 
                 dumpPb.directory(new File("."));
                 dumpPb.redirectErrorStream(true);

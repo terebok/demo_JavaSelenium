@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-11-30 11:01:07
+# Сгенерировано: 2026-11-30 15:10:44
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -562,8 +562,8 @@ public class WebUi {
 
                 // Запускаем Java-файл ProjectDumper напрямую (поддерживается в Java 11+)
                 ProcessBuilder dumpPb = isWindows
-                        ? new ProcessBuilder("cmd", "/c", "java", "src/main/java/com/saucedemo/utils/ProjectDumper.java")
-                        : new ProcessBuilder("java", "src/main/java/com/saucedemo/utils/ProjectDumper.java");
+                        ? new ProcessBuilder("cmd", "/c", "java", "-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "src/main/java/com/saucedemo/utils/ProjectDumper.java")
+                        : new ProcessBuilder("java", "-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "src/main/java/com/saucedemo/utils/ProjectDumper.java");
 
                 dumpPb.directory(new File("."));
                 dumpPb.redirectErrorStream(true);
@@ -1796,7 +1796,7 @@ echo Restoring project from dump...
 :: python dump\restore_project.py
 
 :: Запуск Java-аналога для восстановления проекта из папки dump.
-java dump\ProjectRestorer.java
+java -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dstdout.encoding=UTF-8 dump\ProjectRestorer.java
 
 :: Если при выполнении Java-кода произошла ошибка, переходим на метку ошибки.
 if errorlevel 1 goto restore_error
@@ -1826,9 +1826,11 @@ exit /b
 
 :: Метка: запуск веб-интерфейса.
 :start_app
+chcp 65001 >nul
 echo Starting WebUI...
-java WebUi.java
+java -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dstdout.encoding=UTF-8 WebUi.java
 pause
+
 ```
 
 ### ФАЙЛ: src/main/java/com/saucedemo/pages/InventoryPage.java
@@ -2255,9 +2257,11 @@ public class ApiTest {
         try (InputStream input = new FileInputStream("src/test/resources/testdata.properties")) {
             props.load(input);
         } catch (IOException e) {
-            e.printStackTrace();
+            // Без файла конфигурации тест не имеет смысла: падаем сразу, а не на NPE в getProperty
+            throw new RuntimeException("Не удалось загрузить src/test/resources/testdata.properties", e);
         }
     }
+
 
     @Test(description = "Проверка доступности главной страницы SauceDemo через HTTP GET")
     @Story("API-001")
@@ -2308,7 +2312,8 @@ public class BaseTest {
         try (InputStream input = new FileInputStream("src/test/resources/testdata.properties")) {
             props.load(input);
         } catch (IOException e) {
-            e.printStackTrace();
+            // Без файла конфигурации тест не имеет смысла: падаем сразу, а не на NPE в getProperty
+            throw new RuntimeException("Не удалось загрузить src/test/resources/testdata.properties", e);
         }
         driver = DriverFactory.createDriver();
         loginPage = new LoginPage(driver);
