@@ -31,13 +31,13 @@ jobs:
         # Используемое действие
         uses: actions/checkout@v4
       # Шаг 2: Установка JDK
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         # Используемое действие
         uses: actions/setup-java@v3
         # Параметры действия
         with:
           # Версия Java
-          java-version: '17'
+          java-version: '21'
           # Дистрибутив Java
           distribution: 'temurin'
           # Кэширование зависимостей Maven
@@ -63,7 +63,7 @@ jobs:
       # Шаг 6: Создание Issue с ссылкой и назначением исполнителя
       - name: Create Issue with report link
         # Команда создания Issue
-        run: gh issue create --title "Результаты автотестов SauceDemo" --body "@terebok Тесты завершены. Ссылка на отчет: https://terebok.github.io/demo_JavaSelenium/" --assignee terebok
+        run: gh issue create --title "Результаты автотестов SauceDemo" --body "@[[MASK_3]] Тесты завершены. Ссылка на отчет: [[MASK_2]]" --assignee [[MASK_3]]
         # Переменные окружения для шага
         env:
           # Токен для GitHub CLI

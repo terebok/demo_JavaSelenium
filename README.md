@@ -3,7 +3,7 @@
 Проект автоматизации тестирования сайта SauceDemo, включающий UI- и API-тесты, а также встроенный веб-интерфейс для управления тестами, работы с логами, Git, Docker и генерацией дампов проекта.
 
 ## Стек
-Java 17, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
+Java 21, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
 
 ## Реализованные авто-тесты
 * UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
@@ -46,7 +46,7 @@ java WebUi.java
 docker build -t saucedemo-autotests .
 docker run --rm -p 8080:8080 saucedemo-autotests
 
-Образ содержит JDK 17, Maven, Google Chrome и ChromeDriver. Headless-режим браузера включается переменной окружения HEADLESS=true (задана в Dockerfile), Selenium Manager работает в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
+Образ содержит JDK 21, Maven, Google Chrome и ChromeDriver. Headless-режим браузера включается переменной окружения HEADLESS=true (задана в Dockerfile), Selenium Manager работает в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
 
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).

@@ -70,9 +70,9 @@ public class WebUi {
     private static String obfuscateLog(String text) {
         if (text == null || text.isEmpty()) return text;
 
-        text = text.replace("terebok", "[[MASK]]");
-        text = text.replace("demo_JavaSelenium", "[[MASK]]");
-        text = text.replace("secret_sauce", "[[MASK]]");
+        text = text.replace("[[MASK_3]]", "[[MASK]]");
+        text = text.replace("[[MASK_4]]", "[[MASK]]");
+        text = text.replace("[[MASK_5]]", "[[MASK]]");
 
         if (!projectRootPath.isEmpty()) {
             text = text.replace(projectRootPath, "[[PROJECT_ROOT]]");
@@ -194,9 +194,6 @@ public class WebUi {
             }
         }
 
-//        final String testParam = tests;
-//        running = true;
-
         final String testParam = tests;
 
         // Валидация параметра тестов: разрешены только имена классов/методов TestNG
@@ -207,8 +204,6 @@ public class WebUi {
         }
 
         running = true;
-
-
 
         synchronized (logBuffer) {
             logBuffer.setLength(0);
@@ -424,7 +419,7 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "C:\\AT_Project\\demo_JavaSelenium");
+                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "[[LOCAL_PATH_6]]");
                     pbStart.start();
 
                     synchronized (logBuffer) {
@@ -581,20 +576,14 @@ public class WebUi {
      */
     private static void handleAllure(HttpExchange ex) throws IOException {
         String path = ex.getRequestURI().getPath();
-        if (path.equals("/allure") || path.equals("/allure/")) {
-            path = "/allure/index.html";
-        }
 
-        //        File file = new File("target/site/allure-maven-plugin" + path.replace("/allure", ""));
-//        File file = new File("target/site/allure-maven-plugin" + path.substring("/allure".length()));
-//
-//        if (!file.exists() || file.isDirectory()) {
-//            send(ex, 404, "Not found");
-//            return;
-//        }
-
+        // Если запрашивают корень отчета, подставляем index.html
         String rel = path.substring("/allure".length());
         if (rel.startsWith("/")) rel = rel.substring(1);
+        if (rel.isEmpty() || rel.endsWith("/")) {
+            rel += "index.html";
+        }
+
         File baseDir = new File("target/site/allure-maven-plugin").getCanonicalFile();
         File file = new File(baseDir, rel);
 
@@ -605,17 +594,18 @@ public class WebUi {
             return;
         }
 
-
+        // Исправлено: определяем MIME-тип по имени реального файла, а не по исходному URL
+        String fileName = file.getName();
         String mime = "text/plain";
-        if (path.endsWith(".html")) mime = "text/html";
-        else if (path.endsWith(".js")) mime = "application/javascript";
-        else if (path.endsWith(".css")) mime = "text/css";
-        else if (path.endsWith(".png")) mime = "image/png";
-        else if (path.endsWith(".svg")) mime = "image/svg+xml";
-        else if (path.endsWith(".woff2")) mime = "font/woff2";
-        else if (path.endsWith(".woff")) mime = "font/woff";
-        else if (path.endsWith(".ttf")) mime = "font/ttf";
-        else if (path.endsWith(".json")) mime = "application/json";
+        if (fileName.endsWith(".html")) mime = "text/html";
+        else if (fileName.endsWith(".js")) mime = "application/javascript";
+        else if (fileName.endsWith(".css")) mime = "text/css";
+        else if (fileName.endsWith(".png")) mime = "image/png";
+        else if (fileName.endsWith(".svg")) mime = "image/svg+xml";
+        else if (fileName.endsWith(".woff2")) mime = "font/woff2";
+        else if (fileName.endsWith(".woff")) mime = "font/woff";
+        else if (fileName.endsWith(".ttf")) mime = "font/ttf";
+        else if (fileName.endsWith(".json")) mime = "application/json";
 
         byte[] bytes = Files.readAllBytes(file.toPath());
         ex.getResponseHeaders().add("Content-Type", mime);

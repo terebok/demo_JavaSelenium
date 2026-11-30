@@ -1,5 +1,5 @@
-# Базовый образ: JDK 17 + Maven 3.9.6 (Ubuntu)
-FROM maven:3.9.6-eclipse-temurin-17
+# Базовый образ: JDK 21 + Maven 3.9.6 (Ubuntu)
+FROM maven:3.9.6-eclipse-temurin-21
 
 # Обновление apt, установка утилит, добавление репозитория Google Chrome
 RUN apt-get update && apt-get install -y --no-install-recommends \

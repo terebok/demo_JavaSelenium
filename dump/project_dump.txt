@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-11-30 15:10:44
+# Сгенерировано: 2026-11-30 23:52:40
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -89,13 +89,13 @@ jobs:
         # Используемое действие
         uses: actions/checkout@v4
       # Шаг 2: Установка JDK
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         # Используемое действие
         uses: actions/setup-java@v3
         # Параметры действия
         with:
           # Версия Java
-          java-version: '17'
+          java-version: '21'
           # Дистрибутив Java
           distribution: 'temurin'
           # Кэширование зависимостей Maven
@@ -144,7 +144,7 @@ target/
 Проект автоматизации тестирования сайта SauceDemo, включающий UI- и API-тесты, а также встроенный веб-интерфейс для управления тестами, работы с логами, Git, Docker и генерацией дампов проекта.
 
 ## Стек
-Java 17, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
+Java 21, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
 
 ## Реализованные авто-тесты
 * UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
@@ -187,14 +187,13 @@ java WebUi.java
 docker build -t saucedemo-autotests .
 docker run --rm -p 8080:8080 saucedemo-autotests
 
-Образ содержит JDK 17, Maven, Google Chrome и ChromeDriver. Headless-режим браузера включается переменной окружения HEADLESS=true (задана в Dockerfile), Selenium Manager работает в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
+Образ содержит JDK 21, Maven, Google Chrome и ChromeDriver. Headless-режим браузера включается переменной окружения HEADLESS=true (задана в Dockerfile), Selenium Manager работает в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
 
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
 Отчет публикуется на GitHub Pages: [[MASK_2]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
-
 ```
 
 ### ФАЙЛ: WebUi.java
@@ -395,9 +394,6 @@ public class WebUi {
             }
         }
 
-//        final String testParam = tests;
-//        running = true;
-
         final String testParam = tests;
 
         // Валидация параметра тестов: разрешены только имена классов/методов TestNG
@@ -408,8 +404,6 @@ public class WebUi {
         }
 
         running = true;
-
-
 
         synchronized (logBuffer) {
             logBuffer.setLength(0);
@@ -782,20 +776,14 @@ public class WebUi {
      */
     private static void handleAllure(HttpExchange ex) throws IOException {
         String path = ex.getRequestURI().getPath();
-        if (path.equals("/allure") || path.equals("/allure/")) {
-            path = "/allure/index.html";
-        }
 
-        //        File file = new File("target/site/allure-maven-plugin" + path.replace("/allure", ""));
-//        File file = new File("target/site/allure-maven-plugin" + path.substring("/allure".length()));
-//
-//        if (!file.exists() || file.isDirectory()) {
-//            send(ex, 404, "Not found");
-//            return;
-//        }
-
+        // Если запрашивают корень отчета, подставляем index.html
         String rel = path.substring("/allure".length());
         if (rel.startsWith("/")) rel = rel.substring(1);
+        if (rel.isEmpty() || rel.endsWith("/")) {
+            rel += "index.html";
+        }
+
         File baseDir = new File("target/site/allure-maven-plugin").getCanonicalFile();
         File file = new File(baseDir, rel);
 
@@ -806,17 +794,18 @@ public class WebUi {
             return;
         }
 
-
+        // Исправлено: определяем MIME-тип по имени реального файла, а не по исходному URL
+        String fileName = file.getName();
         String mime = "text/plain";
-        if (path.endsWith(".html")) mime = "text/html";
-        else if (path.endsWith(".js")) mime = "application/javascript";
-        else if (path.endsWith(".css")) mime = "text/css";
-        else if (path.endsWith(".png")) mime = "image/png";
-        else if (path.endsWith(".svg")) mime = "image/svg+xml";
-        else if (path.endsWith(".woff2")) mime = "font/woff2";
-        else if (path.endsWith(".woff")) mime = "font/woff";
-        else if (path.endsWith(".ttf")) mime = "font/ttf";
-        else if (path.endsWith(".json")) mime = "application/json";
+        if (fileName.endsWith(".html")) mime = "text/html";
+        else if (fileName.endsWith(".js")) mime = "application/javascript";
+        else if (fileName.endsWith(".css")) mime = "text/css";
+        else if (fileName.endsWith(".png")) mime = "image/png";
+        else if (fileName.endsWith(".svg")) mime = "image/svg+xml";
+        else if (fileName.endsWith(".woff2")) mime = "font/woff2";
+        else if (fileName.endsWith(".woff")) mime = "font/woff";
+        else if (fileName.endsWith(".ttf")) mime = "font/ttf";
+        else if (fileName.endsWith(".json")) mime = "application/json";
 
         byte[] bytes = Files.readAllBytes(file.toPath());
         ex.getResponseHeaders().add("Content-Type", mime);
@@ -838,8 +827,8 @@ public class WebUi {
 
 ### ФАЙЛ: dockerfile
 ```
-# Базовый образ: JDK 17 + Maven 3.9.6 (Ubuntu)
-FROM maven:3.9.6-eclipse-temurin-17
+# Базовый образ: JDK 21 + Maven 3.9.6 (Ubuntu)
+FROM maven:3.9.6-eclipse-temurin-21
 
 # Обновление apt, установка утилит, добавление репозитория Google Chrome
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -1320,11 +1309,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_7]]",
-    "[[MASK_4]]",
     "[[MASK_3]]",
-    "[[MASK_8]]",
-    "[[MASK_5]]"
+    "[[MASK_4]]",
+    "[[MASK_7]]",
+    "[[MASK_5]]",
+    "[[MASK_6]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1509,14 +1498,14 @@ if __name__ == "__main__":
     <packaging>jar</packaging>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <!-- Использование release гарантирует правильную компиляцию под Java 21 -->
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <selenium.version>4.30.0</selenium.version>
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_9]]</aspectj.version>
+        <aspectj.version>[[IP_8]]</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -1550,6 +1539,13 @@ if __name__ == "__main__":
 
     <build>
         <plugins>
+            <!-- Явно задаем современный плагин компилятора для Java 21 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -1576,11 +1572,8 @@ if __name__ == "__main__":
                 <artifactId>allure-maven</artifactId>
                 <version>${allure.maven.version}</version>
                 <configuration>
-                    <!-- Старое значение: <reportVersion>${allure.version}</reportVersion> -->
-                    <!-- Добавлено: версия генератора отчёта изменена на 2.29.0 -->
                     <reportVersion>2.29.0</reportVersion>
                     <resultsDirectory>${project.build.directory}/allure-results</resultsDirectory>
-                    <!-- Добавлено: включение режима одного HTML-файла для обхода ограничений CORS при открытии по file:// -->
                     <singleFile>true</singleFile>
                 </configuration>
                 <executions>
@@ -1993,13 +1986,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_6]]",
+            "[[LOCAL_PATH_9]]",
             "[[MASK_2]]",
-            "[[MASK_7]]",
-            "[[MASK_4]]",
             "[[MASK_3]]",
-            "[[MASK_8]]",
-            "[[MASK_5]]"
+            "[[MASK_4]]",
+            "[[MASK_7]]",
+            "[[MASK_5]]",
+            "[[MASK_6]]"
     ));
 
     static {
@@ -2374,10 +2367,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_7]]
-standard.username=[[MASK_8]]
-standard.password=[[MASK_5]]
-inventory.url=[[MASK_7]]/inventory.html
+base.url=[[MASK_3]]
+standard.username=[[MASK_5]]
+standard.password=[[MASK_6]]
+inventory.url=[[MASK_3]]/inventory.html
 products.title=Products
 ```
 
