@@ -410,7 +410,6 @@ public class WebUi {
                     }
                     return;
                 }
-
                 // 1. Проверка и запуск Docker Desktop
                 synchronized (logBuffer) {
                     logBuffer.append("Проверка запущен ли Docker...\n");
@@ -419,8 +418,17 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", "[[LOCAL_PATH_6]]");
+                    String dockerDesktop = System.getenv("ProgramFiles") + "\\Docker\\Docker\\Docker Desktop.exe";
+                    if (!new File(dockerDesktop).isFile()) {
+                        synchronized (logBuffer) {
+                            logBuffer.append("Docker Desktop.exe не найден. Запустите Docker вручную.\n");
+                        }
+                        return;
+                    }
+                    ProcessBuilder pbStart = new ProcessBuilder("cmd", "/c", "start", "\"\"", dockerDesktop);
                     pbStart.start();
+
+
 
                     synchronized (logBuffer) {
                         logBuffer.append("Ожидание запуска Docker (до 60 секунд)...\n");
