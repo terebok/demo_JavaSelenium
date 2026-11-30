@@ -193,9 +193,23 @@ public class WebUi {
                 tests = URLDecoder.decode(kv[1], StandardCharsets.UTF_8);
             }
         }
+
+//        final String testParam = tests;
+//        running = true;
+
         final String testParam = tests;
 
+        // Валидация параметра тестов: разрешены только имена классов/методов TestNG
+        // (буквы, цифры, точка, запятая, подчеркивание, # и *), чтобы исключить подмену аргументов mvn
+        if (!testParam.matches("[A-Za-z0-9_,.*#]*")) {
+            send(ex, 400, "Недопустимый параметр тестов");
+            return;
+        }
+
         running = true;
+
+
+
         synchronized (logBuffer) {
             logBuffer.setLength(0);
         }
@@ -570,11 +584,27 @@ public class WebUi {
         if (path.equals("/allure") || path.equals("/allure/")) {
             path = "/allure/index.html";
         }
-        File file = new File("target/site/allure-maven-plugin" + path.replace("/allure", ""));
-        if (!file.exists() || file.isDirectory()) {
+
+        //        File file = new File("target/site/allure-maven-plugin" + path.replace("/allure", ""));
+//        File file = new File("target/site/allure-maven-plugin" + path.substring("/allure".length()));
+//
+//        if (!file.exists() || file.isDirectory()) {
+//            send(ex, 404, "Not found");
+//            return;
+//        }
+
+        String rel = path.substring("/allure".length());
+        if (rel.startsWith("/")) rel = rel.substring(1);
+        File baseDir = new File("target/site/allure-maven-plugin").getCanonicalFile();
+        File file = new File(baseDir, rel);
+
+        // Защита от path traversal: файл должен находиться внутри каталога отчета
+        if (!file.getCanonicalPath().startsWith(baseDir.getCanonicalPath() + File.separator)
+                || !file.exists() || file.isDirectory()) {
             send(ex, 404, "Not found");
             return;
         }
+
 
         String mime = "text/plain";
         if (path.endsWith(".html")) mime = "text/html";

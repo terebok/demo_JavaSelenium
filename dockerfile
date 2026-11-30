@@ -32,6 +32,7 @@ COPY pom.xml testng.xml ./
 RUN mvn -B -q dependency:go-offline
 # Предзагрузка allure-commandline
 RUN mvn -B -q dependency:get -Dartifact=io.qameta.allure:allure-commandline:2.29.0:zip
+
 # Предзагрузка плагина maven-surefire-plugin
 RUN mvn -B -q org.apache.maven.plugins:maven-surefire-plugin:3.2.5:help
 # Предзагрузка плагина allure-maven
