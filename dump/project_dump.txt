@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-12-01 00:42:18
+# Сгенерировано: 2026-12-01 00:48:43
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -121,7 +121,9 @@ jobs:
       # Шаг 6: Создание Issue с ссылкой и назначением исполнителя
       - name: Create Issue with report link
         # Команда создания Issue
+      - name: Создание Issue
         run: gh issue create --title "Результаты автотестов SauceDemo" --body "@[[MASK_3]] Тесты завершены. Ссылка на отчет: [[MASK_2]]" --assignee [[MASK_3]]
+
         # Переменные окружения для шага
         env:
           # Токен для GitHub CLI
@@ -1317,11 +1319,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_3]]",
     "[[MASK_4]]",
-    "[[MASK_7]]",
     "[[MASK_5]]",
-    "[[MASK_6]]"
+    "[[MASK_3]]",
+    "[[MASK_6]]",
+    "[[MASK_7]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1996,11 +1998,11 @@ public class ProjectDumper {
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
             "[[LOCAL_PATH_9]]",
             "[[MASK_2]]",
-            "[[MASK_3]]",
             "[[MASK_4]]",
-            "[[MASK_7]]",
             "[[MASK_5]]",
-            "[[MASK_6]]"
+            "[[MASK_3]]",
+            "[[MASK_6]]",
+            "[[MASK_7]]"
     ));
 
     static {
@@ -2375,10 +2377,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_3]]
-standard.username=[[MASK_5]]
-standard.password=[[MASK_6]]
-inventory.url=[[MASK_3]]/inventory.html
+base.url=[[MASK_4]]
+standard.username=[[MASK_6]]
+standard.password=[[MASK_7]]
+inventory.url=[[MASK_4]]/inventory.html
 products.title=Products
 ```
 

@@ -61,11 +61,9 @@ jobs:
           # Каталог с отчетом
           publish_dir: ./target/site/allure-maven-plugin
       # Шаг 6: Создание Issue с ссылкой и назначением исполнителя
-      - name: Create Issue with report link
-        # Команда создания Issue
       - name: Создание Issue
+        # Команда создания Issue
         run: gh issue create --title "Результаты автотестов SauceDemo" --body "@terebok Тесты завершены. Ссылка на отчет: https://terebok.github.io/demo_JavaSelenium/" --assignee terebok
-
         # Переменные окружения для шага
         env:
           # Токен для GitHub CLI
