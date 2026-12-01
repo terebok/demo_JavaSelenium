@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-12-01 00:53:22
+# Сгенерировано: 2026-12-01 23:45:10
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -148,8 +148,11 @@ target/
 Java 21, Maven, Selenium WebDriver 4.30.0, TestNG 7.10.2, Page Object Model, Allure 2.29.1, Rest Assured 5.5.0. Сборка — Maven Surefire 3.2.5 с TestNG-сюитой testng.xml и aspectjweaver-agent для Allure.
 
 ## Реализованные авто-тесты
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
+API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
+UI
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
+
 
 ## Веб-интерфейс (WebUi)
 Проект имеет встроенный веб-сервер (порт 8080), который автоматически определяет среду запуска (Local или Docker) и выводит это в заголовке страницы. Доступные функции:
@@ -195,6 +198,7 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
 Отчет публикуется на GitHub Pages: [[MASK_2]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
+
 ```
 
 ### ФАЙЛ: WebUi.java
@@ -398,8 +402,8 @@ public class WebUi {
         final String testParam = tests;
 
         // Валидация параметра тестов: разрешены только имена классов/методов TestNG
-        // (буквы, цифры, точка, запятая, подчеркивание, # и *), чтобы исключить подмену аргументов mvn
-        if (!testParam.matches("[A-Za-z0-9_,.*#]*")) {
+        // (буквы, цифры, точка, запятая, подчеркивание, #, * и пробел), чтобы исключить подмену аргументов mvn
+        if (!testParam.matches("[A-Za-z0-9_,.*#\\s]*")) {
             send(ex, 400, "Недопустимый параметр тестов");
             return;
         }
@@ -619,7 +623,14 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    String dockerDesktop = System.getenv("ProgramFiles") + "\\Docker\\Docker\\Docker Desktop.exe";
+
+
+                    String programFiles = System.getenv("ProgramFiles");
+                    if (programFiles == null) {
+                        programFiles = "[[LOCAL_PATH_5]]";
+                    }
+                    String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
+
                     if (!new File(dockerDesktop).isFile()) {
                         synchronized (logBuffer) {
                             logBuffer.append("Docker Desktop.exe не найден. Запустите Docker вручную.\n");
@@ -1318,11 +1329,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_4]]",
-    "[[MASK_5]]",
-    "[[MASK_3]]",
     "[[MASK_6]]",
-    "[[MASK_7]]"
+    "[[MASK_7]]",
+    "[[MASK_3]]",
+    "[[MASK_4]]",
+    "[[MASK_8]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1514,7 +1525,7 @@ if __name__ == "__main__":
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_8]]</aspectj.version>
+        <aspectj.version>[[IP_9]]</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -1995,13 +2006,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_9]]",
+            "[[LOCAL_PATH_10]]",
             "[[MASK_2]]",
-            "[[MASK_4]]",
-            "[[MASK_5]]",
-            "[[MASK_3]]",
             "[[MASK_6]]",
-            "[[MASK_7]]"
+            "[[MASK_7]]",
+            "[[MASK_3]]",
+            "[[MASK_4]]",
+            "[[MASK_8]]"
     ));
 
     static {
@@ -2376,10 +2387,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_4]]
-standard.username=[[MASK_6]]
-standard.password=[[MASK_7]]
-inventory.url=[[MASK_4]]/inventory.html
+base.url=[[MASK_6]]
+standard.username=[[MASK_4]]
+standard.password=[[MASK_8]]
+inventory.url=[[MASK_6]]/inventory.html
 products.title=Products
 ```
 

@@ -197,8 +197,8 @@ public class WebUi {
         final String testParam = tests;
 
         // Валидация параметра тестов: разрешены только имена классов/методов TestNG
-        // (буквы, цифры, точка, запятая, подчеркивание, # и *), чтобы исключить подмену аргументов mvn
-        if (!testParam.matches("[A-Za-z0-9_,.*#]*")) {
+        // (буквы, цифры, точка, запятая, подчеркивание, #, * и пробел), чтобы исключить подмену аргументов mvn
+        if (!testParam.matches("[A-Za-z0-9_,.*#\\s]*")) {
             send(ex, 400, "Недопустимый параметр тестов");
             return;
         }
@@ -418,7 +418,14 @@ public class WebUi {
                     synchronized (logBuffer) {
                         logBuffer.append("Docker не запущен. Попытка запустить Docker Desktop...\n");
                     }
-                    String dockerDesktop = System.getenv("ProgramFiles") + "\\Docker\\Docker\\Docker Desktop.exe";
+
+
+                    String programFiles = System.getenv("ProgramFiles");
+                    if (programFiles == null) {
+                        programFiles = "C:\\Program Files";
+                    }
+                    String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
+
                     if (!new File(dockerDesktop).isFile()) {
                         synchronized (logBuffer) {
                             logBuffer.append("Docker Desktop.exe не найден. Запустите Docker вручную.\n");
