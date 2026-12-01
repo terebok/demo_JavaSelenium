@@ -55,5 +55,5 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
-Отчет публикуется на GitHub Pages: [[MASK_2]]
+Отчет публикуется на GitHub Pages: https://github.com/terebok/demo_JavaSelenium
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
