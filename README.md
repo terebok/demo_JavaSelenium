@@ -11,7 +11,7 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя saucedemo-autotests. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
 
 ## Скриншоты в отчёте Allure
 В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.
@@ -81,5 +81,5 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск ежедневно в 06:00 МСК и вручную (workflow_dispatch).
-Отчет публикуется на GitHub Pages: https://github.com/terebok/[[MASK_4]]
+Отчет публикуется на GitHub Pages: https://github.com/terebok/saucedemo-autotests
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.

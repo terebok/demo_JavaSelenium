@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[LOCAL_PATH_1]]
-# Сгенерировано: 2026-12-30 18:50:27
+# Сгенерировано: 2026-12-30 18:57:28
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -154,7 +154,7 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_2]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя saucedemo-autotests. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
 
 ## Скриншоты в отчёте Allure
 В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.
@@ -224,7 +224,7 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск ежедневно в 06:00 МСК и вручную (workflow_dispatch).
-Отчет публикуется на GitHub Pages: https://github.com/terebok/[[MASK_4]]
+Отчет публикуется на GitHub Pages: https://github.com/terebok/saucedemo-autotests
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
 ```
 
@@ -322,7 +322,7 @@ public class WebUi {
             text = text.replace(projectRootPath.replace("/", "\\"), "[[PROJECT_ROOT]]");
         }
 
-        // Локальные пути вида [[LOCAL_PATH_3]]> [[LOCAL_PATH]]
+        // Локальные пути вида [[LOCAL_PATH_2]]> [[LOCAL_PATH]]
         text = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[LOCAL_PATH]]"));
@@ -1416,9 +1416,9 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 # Сортируем по убыванию длины, чтобы более длинные строки заменялись раньше коротких.
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
-    "[[MASK_2]]",
+    "[[MASK_6]]",
     "[[MASK_5]]",
-    "[[MASK_2]]",
+    "[[MASK_5]]",
     "[[MASK_6]]",
     "[[MASK_7]]",
     "[[MASK_8]]"
@@ -2372,9 +2372,9 @@ public class ProjectDumper {
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
             "[[MASK_10]]",
-            "[[MASK_2]]",
+            "[[MASK_6]]",
             "[[MASK_5]]",
-            "[[MASK_2]]",
+            "[[MASK_5]]",
             "[[MASK_6]]",
             "[[MASK_7]]",
             "[[MASK_8]]"

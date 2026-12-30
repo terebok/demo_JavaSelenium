@@ -3,10 +3,10 @@
 ================================================================================
 
 [[LOCAL_PATH_1]] = C:\AT_Project\demo_JavaSelenium
-[[MASK_2]] = [[MASK_4]]
-[[LOCAL_PATH_3]] = C:\... -
-[[MASK_4]] = [[MASK_2]]
-[[MASK_5]] = [[MASK_6]]
+[[LOCAL_PATH_2]] = C:\... -
+[[MASK_3]] = [[MASK_2]]
+[[MASK_4]] = [[MASK_6]]
+[[MASK_5]] = [[MASK_4]]
 [[MASK_6]] = [[MASK_3]]
 [[MASK_7]] = [[MASK_7]]
 [[MASK_8]] = [[MASK_8]]
