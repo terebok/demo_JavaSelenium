@@ -9,11 +9,13 @@ import java.time.Duration;
 
 public class InventoryPage {
 
+    // Публичные локаторы элементов страницы.
+    // Используются тестами для подсветки элементов на скриншотах шагов.
+    public static final By PAGE_TITLE = By.className("title");
+    public static final By INVENTORY_LIST = By.className("inventory_list");
+
     private final WebDriver driver;
     private final WebDriverWait wait;
-
-    private final By pageTitle = By.className("title");
-    private final By inventoryList = By.className("inventory_list");
 
     public InventoryPage(WebDriver driver) {
         this.driver = driver;
@@ -21,11 +23,11 @@ public class InventoryPage {
     }
 
     public String getPageTitle() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(pageTitle)).getText();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(PAGE_TITLE)).getText();
     }
 
     public boolean isInventoryListDisplayed() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(inventoryList)).isDisplayed();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(INVENTORY_LIST)).isDisplayed();
     }
 
     public String getCurrentUrl() {

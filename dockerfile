@@ -64,8 +64,10 @@ RUN mkdir -p target/allure-results && mvn -B -q allure:report || true
 # Очистка сгенерированных артефактов
 RUN rm -rf target
 
-# Копирование веб-интерфейса
+# Копирование веб-интерфейса и OpenAPI-спецификации
+# openapi.yaml нужен, чтобы WebUi мог отдавать его по /swagger.yaml
 COPY WebUi.java ./
+COPY openapi.yaml ./
 
 # Открытие порта 8080
 EXPOSE 8080

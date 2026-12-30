@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-12-01 23:48:34
+# Сгенерировано: 2026-12-30 16:17:20
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -197,7 +197,7 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
-Отчет публикуется на GitHub Pages: [[MASK_2]]
+Отчет публикуется на GitHub Pages: https://github.com/[[MASK_3]]/[[MASK_4]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
 ```
 
@@ -627,7 +627,7 @@ public class WebUi {
 
                     String programFiles = System.getenv("ProgramFiles");
                     if (programFiles == null) {
-                        programFiles = "[[LOCAL_PATH_4]]";
+                        programFiles = "[[LOCAL_PATH_5]]";
                     }
                     String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
 
@@ -1329,8 +1329,8 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_5]]",
     "[[MASK_6]]",
+    "[[MASK_4]]",
     "[[MASK_3]]",
     "[[MASK_7]]",
     "[[MASK_8]]"
@@ -2008,8 +2008,8 @@ public class ProjectDumper {
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
             "[[LOCAL_PATH_10]]",
             "[[MASK_2]]",
-            "[[MASK_5]]",
             "[[MASK_6]]",
+            "[[MASK_4]]",
             "[[MASK_3]]",
             "[[MASK_7]]",
             "[[MASK_8]]"
@@ -2387,10 +2387,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_5]]
+base.url=[[MASK_6]]
 standard.username=[[MASK_7]]
 standard.password=[[MASK_8]]
-inventory.url=[[MASK_5]]/inventory.html
+inventory.url=[[MASK_6]]/inventory.html
 products.title=Products
 ```
 

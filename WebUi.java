@@ -11,6 +11,10 @@ import java.util.regex.Pattern;
 /**
  * Встроенный веб-сервер для управления запуском автотестов,
  * просмотра логов, обезличивания данных, работы с Git, Docker и генерации дампов.
+ *
+ * Дополнительно предоставляет:
+ *   GET /swagger      — HTML-страницу Swagger UI (swagger-ui-dist с CDN).
+ *   GET /swagger.yaml — спецификацию OpenAPI из файла openapi.yaml в корне проекта.
  */
 public class WebUi {
 
@@ -39,10 +43,14 @@ public class WebUi {
         server.createContext("/docker-build", WebUi::handleDockerBuild); // Сборка и запуск Docker
         server.createContext("/dump", WebUi::handleDump); // Генерация дампа проекта
         server.createContext("/allure", WebUi::handleAllure); // Раздача файлов отчета Allure
+        // Swagger: HTML-страница Swagger UI и спецификация OpenAPI (openapi.yaml в корне)
+        server.createContext("/swagger", WebUi::handleSwagger);
+        server.createContext("/swagger.yaml", WebUi::handleSwaggerYaml);
 
         // Запускаем сервер.
         server.start();
         System.out.println("WebUI: http://localhost:8080");
+        System.out.println("Swagger UI: http://localhost:8080/swagger");
         // Блокируем основной поток, чтобы сервер работал бесконечно.
         Thread.currentThread().join();
     }
@@ -110,6 +118,8 @@ public class WebUi {
         String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>SauceDemo Tests" + envStatus + "</title>"
                 + "<style>pre{background:#f4f4f4;padding:10px;height:400px;overflow:auto;}</style></head><body>"
                 + "<h1>SauceDemo автотесты" + envStatus + "</h1>"
+                // Ссылка на Swagger UI — интерактивная документация эндпоинтов WebUi
+                + "<p><a href='/swagger' target='_blank' style='font-size:16px;'>Swagger UI (документация WebUI API)</a></p>"
                 + "<div>"
                 + "<label><input type='checkbox' name='t' value='LoginTest#testSuccessfulLogin'> LoginTest.testSuccessfulLogin</label><br>"
                 + "<label><input type='checkbox' name='t' value='ApiTest#testMainPageAvailability'> ApiTest.testMainPageAvailability</label>"
@@ -422,7 +432,7 @@ public class WebUi {
 
                     String programFiles = System.getenv("ProgramFiles");
                     if (programFiles == null) {
-                        programFiles = "C:\\Program Files";
+                        programFiles = "[[LOCAL_PATH_5]]";
                     }
                     String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
 
@@ -624,6 +634,50 @@ public class WebUi {
 
         byte[] bytes = Files.readAllBytes(file.toPath());
         ex.getResponseHeaders().add("Content-Type", mime);
+        ex.sendResponseHeaders(200, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(bytes); }
+    }
+
+    /**
+     * Обработчик Swagger UI: отдаёт HTML-страницу, которая загружает swagger-ui-dist
+     * с CDN (unpkg.com) и открывает спецификацию /swagger.yaml.
+     * Для отображения требуется доступ в интернет.
+     */
+    private static void handleSwagger(HttpExchange ex) throws IOException {
+        String html = "<!DOCTYPE html>"
+                + "<html><head><meta charset='UTF-8'>"
+                + "<title>SauceDemo WebUI — Swagger UI</title>"
+                + "<link rel='stylesheet' href='https://unpkg.com/swagger-ui-dist@5/swagger-ui.css'>"
+                + "</head><body>"
+                + "<div id='swagger-ui'></div>"
+                + "<script src='https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js'></script>"
+                + "<script>"
+                + "window.onload = function () {"
+                + "  SwaggerUIBundle({"
+                + "    url: '/swagger.yaml',"
+                + "    dom_id: '#swagger-ui',"
+                + "    deepLinking: true,"
+                + "    defaultModelsExpandDepth: -1"
+                + "  });"
+                + "};"
+                + "</script>"
+                + "</body></html>";
+        send(ex, 200, html);
+    }
+
+    /**
+     * Обработчик спецификации OpenAPI: отдаёт содержимое файла openapi.yaml
+     * из корня проекта с Content-Type application/yaml.
+     * Content-Type выставляется напрямую (без send()), чтобы не получить дубль.
+     */
+    private static void handleSwaggerYaml(HttpExchange ex) throws IOException {
+        File specFile = new File("openapi.yaml");
+        if (!specFile.isFile()) {
+            send(ex, 404, "openapi.yaml not found");
+            return;
+        }
+        byte[] bytes = Files.readAllBytes(specFile.toPath());
+        ex.getResponseHeaders().add("Content-Type", "application/yaml; charset=UTF-8");
         ex.sendResponseHeaders(200, bytes.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(bytes); }
     }

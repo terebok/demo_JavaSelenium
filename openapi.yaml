@@ -1,0 +1,248 @@
+# Спецификация OpenAPI 3.0 для эндпоинтов встроенного веб-сервера WebUi.java.
+# Отдаётся по /swagger.yaml и используется Swagger UI (см. /swagger).
+# После обезличивания дампа маски вида [[MASK_x]] в этом файле отсутствуют,
+# поэтому восстанавливать здесь нечего — файл можно хранить как есть.
+openapi: 3.0.3
+
+# Метаданные документа
+info:
+  title: SauceDemo Autotests WebUI API
+  version: 1.0.0
+  description: |
+    Встроенный HTTP-сервер (WebUi.java) для управления запуском
+    автотестов SauceDemo, просмотра логов, работы с Git/Docker
+    и генерации обезличенных дампов проекта.
+
+# Базовый URL, на котором работает WebUi
+servers:
+  - url: http://localhost:8080
+
+# Группировка эндпоинтов по тегам
+tags:
+  - name: Tests
+    description: Управление запуском тестов и статусом
+  - name: Logs
+    description: Работа с логом выполнения
+  - name: DevOps
+    description: Git / Docker / Dump
+  - name: Reports
+    description: Отчёты Allure
+  - name: Docs
+    description: Документация
+
+paths:
+
+  /:
+    get:
+      summary: Главная страница WebUI
+      description: Возвращает HTML-интерфейс управления автотестами.
+      tags: [Tests]
+      responses:
+        '200':
+          description: HTML-страница
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /run:
+    post:
+      summary: Запустить выбранные тесты
+      description: |
+        Запускает `mvn clean test -Dtest=<tests>`, затем `mvn allure:report`.
+        Параметр `tests` — список классов/методов TestNG через запятую.
+        Допустимые символы: A-Za-z0-9_, . * # и пробел.
+      tags: [Tests]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                tests:
+                  type: string
+                  example: "LoginTest#testSuccessfulLogin,ApiTest#testMainPageAvailability"
+      responses:
+        '200':
+          description: Запуск принят
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+        '400':
+          description: Недопустимый параметр tests
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Недопустимый параметр тестов"
+
+  /status:
+    get:
+      summary: Текущий статус выполнения
+      tags: [Tests]
+      responses:
+        '200':
+          description: Статус
+          content:
+            text/html:
+              schema:
+                type: string
+                enum: ["выполняется", "ожидание"]
+
+  /logs:
+    get:
+      summary: Сырой лог выполнения
+      description: Возвращает накопленный лог без обезличивания. Только для локального использования.
+      tags: [Logs]
+      responses:
+        '200':
+          description: Лог
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /logs-obfuscated:
+    get:
+      summary: Обезличенный лог выполнения
+      description: |
+        Возвращает лог с заменёнными на метки чувствительными данными
+        (локальные пути, логины, пароли, IP, email).
+        Используется кнопкой «Копировать лог».
+      tags: [Logs]
+      responses:
+        '200':
+          description: Обезличенный лог
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /clear:
+    post:
+      summary: Очистить лог
+      tags: [Logs]
+      responses:
+        '200':
+          description: Лог очищен
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "очищено"
+
+  /git-push:
+    post:
+      summary: Закоммитить и запушить изменения
+      description: |
+        Проверяет `git status --porcelain`, формирует осмысленное сообщение
+        коммита со списком изменённых файлов, выполняет
+        `git add .`, `git commit`, `git push`.
+        Доступно только при локальном запуске (не в Docker).
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /docker-build:
+    post:
+      summary: Собрать Docker-образ и подготовить запуск
+      description: |
+        Запускает Docker Desktop (если не запущен), собирает образ
+        `saucedemo-autotests` и открывает окно cmd с командой запуска контейнера.
+        Доступно только при локальном запуске на Windows.
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /dump:
+    post:
+      summary: Сгенерировать обезличенный дамп проекта
+      description: |
+        Запускает `ProjectDumper.java`, результат пишется в
+        `dump/project_dump.txt` и `dump/project_dump_keys.txt`.
+        Доступно только при локальном запуске.
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /allure:
+    get:
+      summary: Отчёт Allure (статические файлы)
+      description: |
+        Раздаёт файлы сгенерированного Allure-отчёта из
+        `target/site/allure-maven-plugin/`. Поддерживает вложенные пути.
+      tags: [Reports]
+      parameters:
+        - name: path
+          in: path
+          required: false
+          schema:
+            type: string
+          description: Относительный путь внутри каталога отчёта
+      responses:
+        '200':
+          description: Файл отчёта
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Файл не найден
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Not found"
+
+  /swagger:
+    get:
+      summary: Swagger UI (HTML)
+      description: |
+        Отдаёт HTML-страницу Swagger UI, которая загружает swagger-ui-dist
+        с CDN и открывает спецификацию /swagger.yaml.
+        Для отображения нужен доступ в интернет (unpkg.com).
+      tags: [Docs]
+      responses:
+        '200':
+          description: HTML-страница Swagger UI
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /swagger.yaml:
+    get:
+      summary: Спецификация OpenAPI
+      description: Отдаёт содержимое файла openapi.yaml из корня проекта.
+      tags: [Docs]
+      responses:
+        '200':
+          description: Спецификация OpenAPI 3.0 в формате YAML
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          description: Файл openapi.yaml не найден
