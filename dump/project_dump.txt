@@ -1,6 +1,6 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
 # Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-12-30 16:17:20
+# Сгенерировано: 2026-12-30 17:12:37
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
@@ -41,6 +41,7 @@
 ├── .gitignore
 ├── dockerfile
 ├── list_code_project.py
+├── openapi.yaml
 ├── pom.xml
 ├── README.md
 ├── restore_project.py
@@ -153,26 +154,52 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. К тесту прилагается скриншот в отчете Allure (создается в @AfterMethod, в том числе при падении теста). Тест размечен аннотациями Allure: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+
+## Скриншоты в отчёте Allure
+В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.
+
+Реализация в BaseTest:
+* attachScreenshot(String stepName) — скриншот текущего состояния браузера под указанным именем.
+* attachScreenshotWithHighlight(By locator, String stepName) — подсвечивает элемент через JavaScript (рамка и фон), делает скриншот, затем снимает подсветку. При ошибке подсветки скриншот всё равно прикрепляется.
+* @AfterMethod (alwaysRun=true) прикрепляет финальный скриншот «Скриншот после теста» — в том числе при падении теста.
+
+Локаторы для подсветки вынесены в публичные константы Page Object:
+* LoginPage: USERNAME_FIELD, PASSWORD_FIELD, LOGIN_BUTTON, ERROR_MESSAGE
+* InventoryPage: PAGE_TITLE, INVENTORY_LIST
 
 ## Веб-интерфейс (WebUi)
-Проект имеет встроенный веб-сервер (порт 8080), который автоматически определяет среду запуска (Local или Docker) и выводит это в заголовке страницы. Доступные функции:
-* Запуск выбранных тестов (LoginTest, ApiTest) с отображением лога в реальном времени.
-* Кнопка "Копировать лог": перед копированием в буфер обмена выполняется обезличивание лога в целях безопасности (скрываются локальные пути, логины, пароли, IP и email).
+Встроенный веб-сервер (порт 8080), автоматически определяет среду запуска (Local или Docker) и выводит это в заголовке страницы. Функции:
+* Запуск выбранных тестов (LoginTest, ApiTest) с логом в реальном времени.
+* Кнопка "Копировать лог": перед копированием выполняется обезличивание лога (скрываются локальные пути, логины, пароли, IP и email).
 * Кнопка "Очистить лог": сбрасывает текущий лог.
-* Кнопка "->Git" (доступна только в Local): проверяет статус Git, формирует коммит-сообщение со списком измененных файлов и выполняет git add, commit, push.
-* Кнопка "->Docker" (доступна только в Local): при необходимости запускает Docker Desktop, собирает Docker-образ и открывает окно cmd с командой для ручного запуска контейнера.
-* Кнопка "->Dump" (доступна только в Local): запускает утилиту ProjectDumper.java и генерирует обезличенный дамп проекта в папку dump (project_dump.txt и project_dump_keys.txt).
-* Просмотр отчета Allure: ссылка на сгенерированный отчет (активна после завершения прогона).
+* Кнопка "->Git" (только Local): проверяет статус Git, формирует коммит-сообщение со списком изменённых файлов, выполняет git add, commit, push.
+* Кнопка "->Docker" (только Local): при необходимости запускает Docker Desktop, собирает образ и открывает окно cmd с командой ручного запуска контейнера.
+* Кнопка "->Dump" (только Local): запускает ProjectDumper.java и генерирует обезличенный дамп проекта в папку dump (project_dump.txt и project_dump_keys.txt).
+* Ссылка на отчёт Allure (активна после завершения прогона).
+* Ссылка «Swagger UI (документация WebUI API)» на главной странице.
+
+## Swagger / OpenAPI
+Спецификация OpenAPI 3.0 в файле `openapi.yaml` в корне проекта описывает все эндпоинты веб-сервера WebUi.
+
+URL:
+* http://localhost:8080/swagger — Swagger UI (HTML-страница).
+* http://localhost:8080/swagger.yaml — спецификация OpenAPI (YAML, Content-Type application/yaml; charset=UTF-8).
+
+Swagger UI загружает swagger-ui-dist с CDN (unpkg.com), поэтому для отображения нужен доступ в интернет. Сама спецификация `/swagger.yaml` отдаётся локально и доступна без интернета. При отсутствии `openapi.yaml` возвращается 404.
+
+Описанные эндпоинты: `/`, `/run`, `/status`, `/logs`, `/logs-obfuscated`, `/clear`, `/git-push`, `/docker-build`, `/dump`, `/allure`, `/swagger`, `/swagger.yaml` — методы, параметры и примеры ответов.
+
+Файл `openapi.yaml` включается в Docker-образ (см. `dockerfile`), поэтому Swagger доступен и в контейнере.
 
 ## Режимы работы браузера (headless)
-* Local: тестирование проходит явно — браузер Chrome запускается с видимым окном, можно наблюдать выполнение тестов в реальном времени.
-* Docker: браузер не запускается в видимом режиме — Chrome работает headless (без интерфейса), что обязательно для работы в контейнере без дисплея.
+* Local: браузер Chrome запускается с видимым окном.
+* Docker: Chrome работает headless (переменная HEADLESS=true), Selenium Manager в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
 
 ## Утилиты для работы с дампами проекта
-* src/main/java/com/saucedemo/utils/ProjectDumper.java: генерирует обезличенный дамп проекта и сохраняет его в dump/project_dump.txt вместе со словарем оригинальных значений dump/project_dump_keys.txt. Выполняет обезличивание, заменяя критичные данные (пути, логины, пароли, URL, IP, email) на уникальные метки.
-* dump/ProjectRestorer.java: Java-версия восстановления проекта. Читает dump/project_dump.txt и dump/project_dump_keys.txt и восстанавливает файлы проекта с обратной заменой меток на оригинальные данные.
-* dump/restore_project.py и restore_project.py (корень): Python-версии восстановления проекта из дампа.
+* src/main/java/com/saucedemo/utils/ProjectDumper.java: генерирует обезличенный дамп в dump/project_dump.txt и словарь оригиналов в dump/project_dump_keys.txt. Заменяет критичные данные (пути, логины, пароли, URL, IP, email) на метки.
+* dump/ProjectRestorer.java: Java-версия восстановления проекта из дампа с обратной заменой меток.
+* dump/restore_project.py и restore_project.py (корень): Python-версии восстановления из дампа.
 
 ## Запуск локально
 Для запуска тестов из консоли:
@@ -180,7 +207,7 @@ mvn clean test
 mvn allure:report
 
 ## run_webui.bat
-Для быстрого запуска веб-интерфейса на Windows предусмотрен скрипт run_webui.bat. Он работает по следующей схеме:
+Для быстрого запуска веб-интерфейса на Windows предусмотрен скрипт run_webui.bat:
 * Копирует себя во временную папку и запускается оттуда (защита от закрытия окна при перезаписи файлов).
 * Если pom.xml отсутствует, восстанавливает проект из дампа: проверяет наличие dump/project_dump.txt и dump/project_dump_keys.txt и запускает java dump/ProjectRestorer.java.
 * Переходит в директорию проекта и запускает java WebUi.java.
@@ -192,11 +219,11 @@ java WebUi.java
 docker build -t saucedemo-autotests .
 docker run --rm -p 8080:8080 saucedemo-autotests
 
-Образ содержит JDK 21, Maven, Google Chrome и ChromeDriver. Headless-режим браузера включается переменной окружения HEADLESS=true (задана в Dockerfile), Selenium Manager работает в офлайн-режиме (SE_OFFLINE=true). Зависимости Maven и Allure предзагружаются на этапе сборки образа.
+Образ содержит JDK 21, Maven, Google Chrome и ChromeDriver.
 
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
-Запуск происходит ежедневно в 06:00 МСК, а также доступен ручной запуск (workflow_dispatch).
+Запуск ежедневно в 06:00 МСК и вручную (workflow_dispatch).
 Отчет публикуется на GitHub Pages: https://github.com/[[MASK_3]]/[[MASK_4]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
 ```
@@ -216,6 +243,10 @@ import java.util.regex.Pattern;
 /**
  * Встроенный веб-сервер для управления запуском автотестов,
  * просмотра логов, обезличивания данных, работы с Git, Docker и генерации дампов.
+ *
+ * Дополнительно предоставляет:
+ *   GET /swagger      — HTML-страницу Swagger UI (swagger-ui-dist с CDN).
+ *   GET /swagger.yaml — спецификацию OpenAPI из файла openapi.yaml в корне проекта.
  */
 public class WebUi {
 
@@ -244,10 +275,14 @@ public class WebUi {
         server.createContext("/docker-build", WebUi::handleDockerBuild); // Сборка и запуск Docker
         server.createContext("/dump", WebUi::handleDump); // Генерация дампа проекта
         server.createContext("/allure", WebUi::handleAllure); // Раздача файлов отчета Allure
+        // Swagger: HTML-страница Swagger UI и спецификация OpenAPI (openapi.yaml в корне)
+        server.createContext("/swagger", WebUi::handleSwagger);
+        server.createContext("/swagger.yaml", WebUi::handleSwaggerYaml);
 
         // Запускаем сервер.
         server.start();
         System.out.println("WebUI: http://localhost:8080");
+        System.out.println("Swagger UI: http://localhost:8080/swagger");
         // Блокируем основной поток, чтобы сервер работал бесконечно.
         Thread.currentThread().join();
     }
@@ -315,6 +350,8 @@ public class WebUi {
         String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>SauceDemo Tests" + envStatus + "</title>"
                 + "<style>pre{background:#f4f4f4;padding:10px;height:400px;overflow:auto;}</style></head><body>"
                 + "<h1>SauceDemo автотесты" + envStatus + "</h1>"
+                // Ссылка на Swagger UI — интерактивная документация эндпоинтов WebUi
+                + "<p><a href='/swagger' target='_blank' style='font-size:16px;'>Swagger UI (документация WebUI API)</a></p>"
                 + "<div>"
                 + "<label><input type='checkbox' name='t' value='LoginTest#testSuccessfulLogin'> LoginTest.testSuccessfulLogin</label><br>"
                 + "<label><input type='checkbox' name='t' value='ApiTest#testMainPageAvailability'> ApiTest.testMainPageAvailability</label>"
@@ -834,6 +871,50 @@ public class WebUi {
     }
 
     /**
+     * Обработчик Swagger UI: отдаёт HTML-страницу, которая загружает swagger-ui-dist
+     * с CDN (unpkg.com) и открывает спецификацию /swagger.yaml.
+     * Для отображения требуется доступ в интернет.
+     */
+    private static void handleSwagger(HttpExchange ex) throws IOException {
+        String html = "<!DOCTYPE html>"
+                + "<html><head><meta charset='UTF-8'>"
+                + "<title>SauceDemo WebUI — Swagger UI</title>"
+                + "<link rel='stylesheet' href='https://unpkg.com/swagger-ui-dist@5/swagger-ui.css'>"
+                + "</head><body>"
+                + "<div id='swagger-ui'></div>"
+                + "<script src='https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js'></script>"
+                + "<script>"
+                + "window.onload = function () {"
+                + "  SwaggerUIBundle({"
+                + "    url: '/swagger.yaml',"
+                + "    dom_id: '#swagger-ui',"
+                + "    deepLinking: true,"
+                + "    defaultModelsExpandDepth: -1"
+                + "  });"
+                + "};"
+                + "</script>"
+                + "</body></html>";
+        send(ex, 200, html);
+    }
+
+    /**
+     * Обработчик спецификации OpenAPI: отдаёт содержимое файла openapi.yaml
+     * из корня проекта с Content-Type application/yaml.
+     * Content-Type выставляется напрямую (без send()), чтобы не получить дубль.
+     */
+    private static void handleSwaggerYaml(HttpExchange ex) throws IOException {
+        File specFile = new File("openapi.yaml");
+        if (!specFile.isFile()) {
+            send(ex, 404, "openapi.yaml not found");
+            return;
+        }
+        byte[] bytes = Files.readAllBytes(specFile.toPath());
+        ex.getResponseHeaders().add("Content-Type", "application/yaml; charset=UTF-8");
+        ex.sendResponseHeaders(200, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(bytes); }
+    }
+
+    /**
      * Вспомогательный метод для отправки HTTP-ответа.
      */
     private static void send(HttpExchange ex, int code, String body) throws IOException {
@@ -913,8 +994,10 @@ RUN mkdir -p target/allure-results && mvn -B -q allure:report || true
 # Очистка сгенерированных артефактов
 RUN rm -rf target
 
-# Копирование веб-интерфейса
+# Копирование веб-интерфейса и OpenAPI-спецификации
+# openapi.yaml нужен, чтобы WebUi мог отдавать его по /swagger.yaml
 COPY WebUi.java ./
+COPY openapi.yaml ./
 
 # Открытие порта 8080
 EXPOSE 8080
@@ -1329,11 +1412,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_6]]",
     "[[MASK_4]]",
+    "[[MASK_5]]",
     "[[MASK_3]]",
-    "[[MASK_7]]",
-    "[[MASK_8]]"
+    "[[MASK_6]]",
+    "[[MASK_7]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1504,6 +1587,258 @@ if __name__ == "__main__":
     main()
 ```
 
+### ФАЙЛ: openapi.yaml
+```
+# Спецификация OpenAPI 3.0 для эндпоинтов встроенного веб-сервера WebUi.java.
+# Отдаётся по /swagger.yaml и используется Swagger UI (см. /swagger).
+# После обезличивания дампа маски вида [[MASK_x]] в этом файле отсутствуют,
+# поэтому восстанавливать здесь нечего — файл можно хранить как есть.
+openapi: 3.0.3
+
+# Метаданные документа
+info:
+  title: SauceDemo Autotests WebUI API
+  version: 1.0.0
+  description: |
+    Встроенный HTTP-сервер (WebUi.java) для управления запуском
+    автотестов SauceDemo, просмотра логов, работы с Git/Docker
+    и генерации обезличенных дампов проекта.
+
+# Базовый URL, на котором работает WebUi
+servers:
+  - url: http://localhost:8080
+
+# Группировка эндпоинтов по тегам
+tags:
+  - name: Tests
+    description: Управление запуском тестов и статусом
+  - name: Logs
+    description: Работа с логом выполнения
+  - name: DevOps
+    description: Git / Docker / Dump
+  - name: Reports
+    description: Отчёты Allure
+  - name: Docs
+    description: Документация
+
+paths:
+
+  /:
+    get:
+      summary: Главная страница WebUI
+      description: Возвращает HTML-интерфейс управления автотестами.
+      tags: [Tests]
+      responses:
+        '200':
+          description: HTML-страница
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /run:
+    post:
+      summary: Запустить выбранные тесты
+      description: |
+        Запускает `mvn clean test -Dtest=<tests>`, затем `mvn allure:report`.
+        Параметр `tests` — список классов/методов TestNG через запятую.
+        Допустимые символы: A-Za-z0-9_, . * # и пробел.
+      tags: [Tests]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                tests:
+                  type: string
+                  example: "LoginTest#testSuccessfulLogin,ApiTest#testMainPageAvailability"
+      responses:
+        '200':
+          description: Запуск принят
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+        '400':
+          description: Недопустимый параметр tests
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Недопустимый параметр тестов"
+
+  /status:
+    get:
+      summary: Текущий статус выполнения
+      tags: [Tests]
+      responses:
+        '200':
+          description: Статус
+          content:
+            text/html:
+              schema:
+                type: string
+                enum: ["выполняется", "ожидание"]
+
+  /logs:
+    get:
+      summary: Сырой лог выполнения
+      description: Возвращает накопленный лог без обезличивания. Только для локального использования.
+      tags: [Logs]
+      responses:
+        '200':
+          description: Лог
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /logs-obfuscated:
+    get:
+      summary: Обезличенный лог выполнения
+      description: |
+        Возвращает лог с заменёнными на метки чувствительными данными
+        (локальные пути, логины, пароли, IP, email).
+        Используется кнопкой «Копировать лог».
+      tags: [Logs]
+      responses:
+        '200':
+          description: Обезличенный лог
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /clear:
+    post:
+      summary: Очистить лог
+      tags: [Logs]
+      responses:
+        '200':
+          description: Лог очищен
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "очищено"
+
+  /git-push:
+    post:
+      summary: Закоммитить и запушить изменения
+      description: |
+        Проверяет `git status --porcelain`, формирует осмысленное сообщение
+        коммита со списком изменённых файлов, выполняет
+        `git add .`, `git commit`, `git push`.
+        Доступно только при локальном запуске (не в Docker).
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /docker-build:
+    post:
+      summary: Собрать Docker-образ и подготовить запуск
+      description: |
+        Запускает Docker Desktop (если не запущен), собирает образ
+        `saucedemo-autotests` и открывает окно cmd с командой запуска контейнера.
+        Доступно только при локальном запуске на Windows.
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /dump:
+    post:
+      summary: Сгенерировать обезличенный дамп проекта
+      description: |
+        Запускает `ProjectDumper.java`, результат пишется в
+        `dump/project_dump.txt` и `dump/project_dump_keys.txt`.
+        Доступно только при локальном запуске.
+      tags: [DevOps]
+      responses:
+        '200':
+          description: Операция запущена
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "запущено"
+
+  /allure:
+    get:
+      summary: Отчёт Allure (статические файлы)
+      description: |
+        Раздаёт файлы сгенерированного Allure-отчёта из
+        `target/site/allure-maven-plugin/`. Поддерживает вложенные пути.
+      tags: [Reports]
+      parameters:
+        - name: path
+          in: path
+          required: false
+          schema:
+            type: string
+          description: Относительный путь внутри каталога отчёта
+      responses:
+        '200':
+          description: Файл отчёта
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Файл не найден
+          content:
+            text/html:
+              schema:
+                type: string
+                example: "Not found"
+
+  /swagger:
+    get:
+      summary: Swagger UI (HTML)
+      description: |
+        Отдаёт HTML-страницу Swagger UI, которая загружает swagger-ui-dist
+        с CDN и открывает спецификацию /swagger.yaml.
+        Для отображения нужен доступ в интернет (unpkg.com).
+      tags: [Docs]
+      responses:
+        '200':
+          description: HTML-страница Swagger UI
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /swagger.yaml:
+    get:
+      summary: Спецификация OpenAPI
+      description: Отдаёт содержимое файла openapi.yaml из корня проекта.
+      tags: [Docs]
+      responses:
+        '200':
+          description: Спецификация OpenAPI 3.0 в формате YAML
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          description: Файл openapi.yaml не найден
+```
+
 ### ФАЙЛ: pom.xml
 ```
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1525,7 +1860,7 @@ if __name__ == "__main__":
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_9]]</aspectj.version>
+        <aspectj.version>[[IP_8]]</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -1859,11 +2194,13 @@ import java.time.Duration;
 
 public class InventoryPage {
 
+    // Публичные локаторы элементов страницы.
+    // Используются тестами для подсветки элементов на скриншотах шагов.
+    public static final By PAGE_TITLE = By.className("title");
+    public static final By INVENTORY_LIST = By.className("inventory_list");
+
     private final WebDriver driver;
     private final WebDriverWait wait;
-
-    private final By pageTitle = By.className("title");
-    private final By inventoryList = By.className("inventory_list");
 
     public InventoryPage(WebDriver driver) {
         this.driver = driver;
@@ -1871,11 +2208,11 @@ public class InventoryPage {
     }
 
     public String getPageTitle() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(pageTitle)).getText();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(PAGE_TITLE)).getText();
     }
 
     public boolean isInventoryListDisplayed() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(inventoryList)).isDisplayed();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(INVENTORY_LIST)).isDisplayed();
     }
 
     public String getCurrentUrl() {
@@ -1898,13 +2235,15 @@ import java.time.Duration;
 
 public class LoginPage {
 
+    // Публичные локаторы элементов страницы.
+    // Используются тестами для подсветки элементов на скриншотах шагов.
+    public static final By USERNAME_FIELD = By.id("user-name");
+    public static final By PASSWORD_FIELD = By.id("password");
+    public static final By LOGIN_BUTTON = By.id("login-button");
+    public static final By ERROR_MESSAGE = By.cssSelector("[data-test='error']");
+
     private final WebDriver driver;
     private final WebDriverWait wait;
-
-    private final By usernameField = By.id("user-name");
-    private final By passwordField = By.id("password");
-    private final By loginButton = By.id("login-button");
-    private final By errorMessage = By.cssSelector("[data-test='error']");
 
     public LoginPage(WebDriver driver) {
         this.driver = driver;
@@ -1913,31 +2252,31 @@ public class LoginPage {
 
     public LoginPage open(String url) {
         driver.get(url);
-        wait.until(ExpectedConditions.visibilityOfElementLocated(usernameField));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(USERNAME_FIELD));
         return this;
     }
 
     public LoginPage enterUsername(String username) {
-        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(usernameField));
+        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(USERNAME_FIELD));
         field.clear();
         field.sendKeys(username);
         return this;
     }
 
     public LoginPage enterPassword(String password) {
-        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(passwordField));
+        WebElement field = wait.until(ExpectedConditions.visibilityOfElementLocated(PASSWORD_FIELD));
         field.clear();
         field.sendKeys(password);
         return this;
     }
 
     public InventoryPage clickLogin() {
-        wait.until(ExpectedConditions.elementToBeClickable(loginButton)).click();
+        wait.until(ExpectedConditions.elementToBeClickable(LOGIN_BUTTON)).click();
         return new InventoryPage(driver);
     }
 
     public String getErrorMessage() {
-        return wait.until(ExpectedConditions.visibilityOfElementLocated(errorMessage)).getText();
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(ERROR_MESSAGE)).getText();
     }
 }
 ```
@@ -2006,13 +2345,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_10]]",
+            "[[LOCAL_PATH_9]]",
             "[[MASK_2]]",
-            "[[MASK_6]]",
             "[[MASK_4]]",
+            "[[MASK_5]]",
             "[[MASK_3]]",
-            "[[MASK_7]]",
-            "[[MASK_8]]"
+            "[[MASK_6]]",
+            "[[MASK_7]]"
     ));
 
     static {
@@ -2301,9 +2640,12 @@ package com.saucedemo.tests.ui;
 import com.saucedemo.pages.LoginPage;
 import com.saucedemo.utils.DriverFactory;
 import io.qameta.allure.Allure;
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 
@@ -2332,16 +2674,67 @@ public class BaseTest {
         loginPage = new LoginPage(driver);
     }
 
-    @AfterMethod(alwaysRun = true)
-    public void tearDown() {
+    /**
+     * Делает скриншот текущего состояния браузера и прикрепляет его к Allure-отчёту
+     * под указанным именем.
+     */
+    protected void attachScreenshot(String stepName) {
         try {
             if (driver instanceof TakesScreenshot) {
                 byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
-                Allure.addAttachment("Скриншот", "image/png", new ByteArrayInputStream(screenshot), ".png");
+                Allure.addAttachment(stepName, "image/png", new ByteArrayInputStream(screenshot), ".png");
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Подсвечивает элемент с помощью JavaScript, делает скриншот и снимает подсветку.
+     * Используется, чтобы в отчёте Allure было видно, с каким элементом
+     * выполняется действие на текущем шаге.
+     *
+     * @param locator  локатор элемента, который нужно подсветить
+     * @param stepName имя вложения в отчёте
+     */
+    protected void attachScreenshotWithHighlight(By locator, String stepName) {
+        WebElement element = null;
+        try {
+            element = driver.findElement(locator);
+            // Рисуем вокруг элемента яркую рамку и слегка затемняем фон
+            ((JavascriptExecutor) driver).executeScript(
+                    "arguments[0].style.outline='3px solid red';"
+                            + "arguments[0].style.outlineOffset='2px';"
+                            + "arguments[0].style.backgroundColor='rgba(255,255,0,0.3)';",
+                    element
+            );
+            // Небольшая пауза, чтобы браузер успел отрисовать подсветку
+            Thread.sleep(150);
+            attachScreenshot(stepName);
+        } catch (Exception e) {
+            e.printStackTrace();
+            // Если подсветить не удалось — всё равно прикрепляем скриншот
+            attachScreenshot(stepName);
+        } finally {
+            // Снимаем подсветку, чтобы не мешала следующим шагам
+            if (element != null) {
+                try {
+                    ((JavascriptExecutor) driver).executeScript(
+                            "arguments[0].style.outline='';"
+                                    + "arguments[0].style.outlineOffset='';"
+                                    + "arguments[0].style.backgroundColor='';",
+                            element
+                    );
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void tearDown() {
+        // Финальный скриншот — состояние браузера после завершения теста,
+        // в том числе при падении (alwaysRun=true).
+        attachScreenshot("Скриншот после теста");
         DriverFactory.quitDriver(driver);
     }
 }
@@ -2356,6 +2749,7 @@ import io.qameta.allure.Description;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.qameta.allure.Story;
+import org.openqa.selenium.By;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -2363,19 +2757,47 @@ import org.testng.annotations.Test;
 @Feature("Авторизация")
 public class LoginTest extends BaseTest {
 
+    // Локаторы элементов, которые нужно подсвечивать на скриншотах шагов.
+    // Дублируют локаторы из Page Object — это осознанно: отчёт строится по шагам теста.
+    private static final By USERNAME_FIELD = By.id("user-name");
+    private static final By PASSWORD_FIELD = By.id("password");
+    private static final By LOGIN_BUTTON = By.id("login-button");
+    private static final By PAGE_TITLE = By.className("title");
+    private static final By INVENTORY_LIST = By.className("inventory_list");
+
     @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_8]]")
     @Story("TC-AUTH-001")
     @Description("Открыть сайт, ввести стандартного пользователя, нажать Login, проверить переход на inventory.html и заголовок Products")
     public void testSuccessfulLogin() {
-        InventoryPage inventoryPage = loginPage
-                .open(props.getProperty("base.url"))
-                .enterUsername(props.getProperty("standard.username"))
-                .enterPassword(props.getProperty("standard.password"))
-                .clickLogin();
+        // Шаг 1: открыть страницу логина
+        loginPage.open(props.getProperty("base.url"));
+        attachScreenshot("01 — Открыта страница логина");
 
+        // Шаг 2: ввести логин — подсвечиваем поле
+        loginPage.enterUsername(props.getProperty("standard.username"));
+        attachScreenshotWithHighlight(USERNAME_FIELD, "02 — Введён логин");
+
+        // Шаг 3: ввести пароль — подсвечиваем поле
+        loginPage.enterPassword(props.getProperty("standard.password"));
+        attachScreenshotWithHighlight(PASSWORD_FIELD, "03 — Введён пароль");
+
+        // Шаг 4: подсветить кнопку Login до клика (после клика страница сменится),
+        // затем нажать и снять скриншот уже открытой страницы инвентаря
+        attachScreenshotWithHighlight(LOGIN_BUTTON, "04 — Кнопка Login подсвечена");
+        InventoryPage inventoryPage = loginPage.clickLogin();
+        attachScreenshot("04a — Открыта страница инвентаря");
+
+        // Шаг 5: проверить URL (отдельного элемента нет — обычный скриншот)
         Assert.assertEquals(inventoryPage.getCurrentUrl(), props.getProperty("inventory.url"));
+        attachScreenshot("05 — Проверен URL inventory");
+
+        // Шаг 6: проверить заголовок — подсвечиваем
         Assert.assertEquals(inventoryPage.getPageTitle(), props.getProperty("products.title"));
+        attachScreenshotWithHighlight(PAGE_TITLE, "06 — Проверен заголовок Products");
+
+        // Шаг 7: проверить отображение списка товаров — подсвечиваем
         Assert.assertTrue(inventoryPage.isInventoryListDisplayed());
+        attachScreenshotWithHighlight(INVENTORY_LIST, "07 — Список товаров отображён");
     }
 }
 ```
@@ -2387,10 +2809,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_6]]
-standard.username=[[MASK_7]]
-standard.password=[[MASK_8]]
-inventory.url=[[MASK_6]]/inventory.html
+base.url=[[MASK_4]]
+standard.username=[[MASK_6]]
+standard.password=[[MASK_7]]
+inventory.url=[[MASK_4]]/inventory.html
 products.title=Products
 ```
 
@@ -2443,4 +2865,4 @@ README.md
 ```
 
 ================================================================================
-# ИТОГО ФАЙЛОВ В ДАМПЕ: 22
+# ИТОГО ФАЙЛОВ В ДАМПЕ: 23
