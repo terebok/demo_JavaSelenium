@@ -81,5 +81,5 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск ежедневно в 06:00 МСК и вручную (workflow_dispatch).
-Отчет публикуется на GitHub Pages: https://github.com/[[MASK_3]]/[[MASK_4]]
+Отчет публикуется на GitHub Pages: https://github.com/terebok/[[MASK_4]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.

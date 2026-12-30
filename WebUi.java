@@ -74,28 +74,33 @@ public class WebUi {
 
     /**
      * Обезличивает текст лога, заменяя чувствительные данные на метки.
+     *
+     * Важно:
+     *   - локальные пути, IP-адреса и email заменяются по шаблонам;
+     *   - ссылки на GitHub не трогаются;
+     *   - никакой привязки к номерам масок дампера ([[MASK_N]]) нет.
      */
     private static String obfuscateLog(String text) {
         if (text == null || text.isEmpty()) return text;
 
-        text = text.replace("[[MASK_3]]", "[[MASK]]");
-        text = text.replace("[[MASK_4]]", "[[MASK]]");
-        text = text.replace("[[MASK_5]]", "[[MASK]]");
-
+        // Заменяем корневой путь проекта на метку [[PROJECT_ROOT]]
         if (!projectRootPath.isEmpty()) {
             text = text.replace(projectRootPath, "[[PROJECT_ROOT]]");
             text = text.replace(projectRootPath.replace("\\", "/"), "[[PROJECT_ROOT]]");
             text = text.replace(projectRootPath.replace("/", "\\"), "[[PROJECT_ROOT]]");
         }
 
+        // Локальные пути вида C:\... -> [[LOCAL_PATH]]
         text = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[LOCAL_PATH]]"));
 
+        // IPv4-адреса -> [[IP]]
         text = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[IP]]"));
 
+        // Email -> [[EMAIL]]
         text = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[EMAIL]]"));

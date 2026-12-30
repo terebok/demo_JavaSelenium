@@ -2,12 +2,13 @@
 # Формат: [МЕТКА] = ОРИГИНАЛЬНОЕ ЗНАЧЕНИЕ
 ================================================================================
 
-[[MASK_1]] = C:\AT_Project\demo_JavaSelenium
-[[MASK_2]] = https://terebok.github.io/demo_JavaSelenium/
-[[MASK_3]] = terebok
-[[MASK_4]] = https://www.saucedemo.com
-[[MASK_5]] = demo_JavaSelenium
-[[MASK_6]] = standard_user
-[[MASK_7]] = secret_sauce
-[[IP_8]] = 1.9.22.1
-[[LOCAL_PATH_9]] = C:\\AT_Project\\[[MASK_5]]
+[[LOCAL_PATH_1]] = C:\AT_Project\demo_JavaSelenium
+[[MASK_2]] = [[MASK_4]]
+[[LOCAL_PATH_3]] = C:\... -
+[[MASK_4]] = [[MASK_2]]
+[[MASK_5]] = [[MASK_6]]
+[[MASK_6]] = [[MASK_3]]
+[[MASK_7]] = [[MASK_7]]
+[[MASK_8]] = [[MASK_8]]
+[[IP_9]] = 1.9.22.1
+[[MASK_10]] = [[LOCAL_PATH_10]]

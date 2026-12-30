@@ -26,13 +26,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "C:\\AT_Project\\demo_JavaSelenium",
-            "https://terebok.github.io/demo_JavaSelenium/",
-            "https://www.saucedemo.com",
-            "demo_JavaSelenium",
-            "terebok",
-            "standard_user",
-            "secret_sauce"
+            "[[LOCAL_PATH_10]]",
+            "[[MASK_2]]",
+            "[[MASK_6]]",
+            "[[MASK_4]]",
+            "[[MASK_3]]",
+            "[[MASK_7]]",
+            "[[MASK_8]]"
     ));
 
     static {
@@ -42,6 +42,13 @@ public class ProjectDumper {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
     private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+");
     private static final Pattern IP_PATTERN = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b");
+
+    /**
+     * [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
+     * перед заменой масок они прячутся под временные токены, а после — возвращаются.
+     * Изменение внесено ассистентом по запросу пользователя.
+     */
+    private static final Pattern GITHUB_URL_PATTERN = Pattern.compile("https?://github\\.com/[^\\s\"'<>)]+");
 
     private final Map<String, String> mapping = new LinkedHashMap<>();
     private int counter = 1;
@@ -210,9 +217,27 @@ public class ProjectDumper {
         return false;
     }
 
+    /**
+     * [AI-MARK] Обезличивание текста.
+     * Ссылки на GitHub (https://github.com/...) не обезличиваются: перед заменой
+     * они временно подменяются токенами @@GITHUB_URL_N@@, а после замен — возвращаются.
+     * Изменение внесено ассистентом по запросу пользователя.
+     */
     private String maskText(String text, String defaultLabel) {
         if (text == null || text.isEmpty()) return text;
 
+        // Шаг 1. Спрятать GitHub-ссылки под временные токены.
+        List<String> githubUrls = new ArrayList<>();
+        Matcher gm = GITHUB_URL_PATTERN.matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (gm.find()) {
+            githubUrls.add(gm.group());
+            gm.appendReplacement(sb, Matcher.quoteReplacement("@@GITHUB_URL_" + (githubUrls.size() - 1) + "@@"));
+        }
+        gm.appendTail(sb);
+        text = sb.toString();
+
+        // Шаг 2. Обезличивание: точные совпадения и шаблоны.
         for (String match : EXACT_MATCHES) {
             if (text.contains(match)) {
                 text = text.replace(match, getMask(match, defaultLabel));
@@ -222,6 +247,11 @@ public class ProjectDumper {
         text = applyRegex(text, EMAIL_PATTERN, "EMAIL");
         text = applyRegex(text, LOCAL_PATH_PATTERN, "LOCAL_PATH");
         text = applyRegex(text, IP_PATTERN, "IP");
+
+        // Шаг 3. Вернуть GitHub-ссылки как есть.
+        for (int i = 0; i < githubUrls.size(); i++) {
+            text = text.replace("@@GITHUB_URL_" + i + "@@", githubUrls.get(i));
+        }
 
         return text;
     }

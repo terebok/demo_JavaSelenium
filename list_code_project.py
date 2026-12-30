@@ -17,13 +17,13 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 # Список конкретных данных для обезличивания.
 # Сортируем по убыванию длины, чтобы более длинные строки заменялись раньше коротких.
 EXACT_MATCHES = sorted([
-    r"C:\AT_Project\demo_JavaSelenium",
-    "https://terebok.github.io/demo_JavaSelenium/",
-    "https://www.saucedemo.com",
-    "demo_JavaSelenium",
-    "terebok",
-    "standard_user",
-    "secret_sauce"
+    r"[[MASK_1]]",
+    "[[MASK_2]]",
+    "[[MASK_6]]",
+    "[[MASK_4]]",
+    "[[MASK_3]]",
+    "[[MASK_7]]",
+    "[[MASK_8]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -33,9 +33,15 @@ PATTERNS = [
     (r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b', 'IP')
 ]
 
+# [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
+# перед заменой масок они прячутся под временные токены, а после — возвращаются.
+# Изменение внесено ассистентом по запросу пользователя.
+GITHUB_URL_PATTERN = re.compile(r'https?://github\.com/[^\s"\'<>)]+')
+
+
 class Obfuscator:
     """Класс для замены чувствительных данных на уникальные метки."""
-    
+
     def __init__(self):
         # Словарь для хранения соответствий: "метка" -> "оригинальное значение"
         self.mapping = {}
@@ -47,14 +53,29 @@ class Obfuscator:
         if not text:
             return text
 
-        # 1. Замена точных совпадений из списка
+        # [AI-MARK] Шаг 1. Спрятать GitHub-ссылки под временные токены.
+        # Изменение внесено ассистентом по запросу пользователя.
+        github_urls = []
+
+        def hide_github(match):
+            github_urls.append(match.group(0))
+            return f"@@GITHUB_URL_{len(github_urls) - 1}@@"
+
+        text = GITHUB_URL_PATTERN.sub(hide_github, text)
+
+        # 2. Замена точных совпадений из списка
         for match in EXACT_MATCHES:
             if match in text:
                 text = text.replace(match, self._get_mask(match, "MASK"))
 
-        # 2. Замена по регулярным выражениям для общих категорий
+        # 3. Замена по регулярным выражениям для общих категорий
         for pattern, label in PATTERNS:
             text = re.sub(pattern, lambda m: self._get_mask(m.group(0), label), text)
+
+        # [AI-MARK] Шаг 4. Вернуть GitHub-ссылки как есть.
+        # Изменение внесено ассистентом по запросу пользователя.
+        for i, url in enumerate(github_urls):
+            text = text.replace(f"@@GITHUB_URL_{i}@@", url)
 
         return text
 
@@ -64,7 +85,7 @@ class Obfuscator:
         for k, v in self.mapping.items():
             if v == original:
                 return k
-        
+
         # Создаем новую уникальную метку
         mask = f"[[{label}_{self.counter}]]"
         self.mapping[mask] = original
@@ -103,11 +124,11 @@ def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_de
     for i, entry in enumerate(entries):
         connector = "└── " if i == len(entries) - 1 else "├── "
         suffix = "/" if entry.is_dir() else ""
-        
+
         # Обезличиваем имя текущего элемента (файла или папки)
         safe_name = obfuscator.mask_text(entry.name)
         lines.append(f"{prefix}{connector}{safe_name}{suffix}")
-        
+
         if entry.is_dir():
             extension = "    " if i == len(entries) - 1 else "│   "
             print_tree(entry, obfuscator, prefix + extension, max_depth, depth + 1, lines)
@@ -122,7 +143,7 @@ def main():
 
     out_lines = []
     out_lines.append("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ")
-    
+
     # Обезличиваем корневой путь в заголовке файла
     safe_root_str = obfuscator.mask_text(str(root))
     out_lines.append(f"# Корневой каталог: {safe_root_str}")
@@ -151,7 +172,7 @@ def main():
         # Пропускаем сам дамп и файл словаря, чтобы не зациклиться
         if path.resolve() == output_path or path.resolve() == MAPPING_FILE.resolve():
             continue
-        
+
         # Обезличиваем относительный путь файла в заголовке
         safe_rel = obfuscator.mask_text(rel.as_posix())
 
@@ -183,7 +204,7 @@ def main():
 
     # Сохраняем обезличенный дамп
     Path(OUTPUT_FILE).write_text("\n".join(out_lines), encoding="utf-8")
-    
+
     # Сохраняем словарь с оригинальными значениями для последующей расшифровки
     obfuscator.save_mapping(MAPPING_FILE)
 

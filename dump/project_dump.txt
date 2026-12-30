@@ -1,11 +1,11 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
-# Корневой каталог: [[MASK_1]]
-# Сгенерировано: 2026-12-30 17:12:37
+# Корневой каталог: [[LOCAL_PATH_1]]
+# Сгенерировано: 2026-12-30 18:50:27
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
 ```text
-[[MASK_1]]/
+[[LOCAL_PATH_1]]/
 ├── .github/
 │   └── workflows/
 │       └── daily_run.yml
@@ -122,7 +122,7 @@ jobs:
       # Шаг 6: Создание Issue с ссылкой и назначением исполнителя
       - name: Создание Issue
         # Команда создания Issue
-        run: gh issue create --title "Результаты автотестов SauceDemo" --body "@[[MASK_3]] Тесты завершены. Ссылка на отчет: [[MASK_2]]" --assignee [[MASK_3]]
+        run: gh issue create --title "Результаты автотестов SauceDemo" --body "@terebok Тесты завершены. Ссылка на отчет: https://terebok.github.io/demo_JavaSelenium/" --assignee terebok
         # Переменные окружения для шага
         env:
           # Токен для GitHub CLI
@@ -154,7 +154,7 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_4]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_2]]. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
 
 ## Скриншоты в отчёте Allure
 В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.
@@ -224,7 +224,7 @@ docker run --rm -p 8080:8080 saucedemo-autotests
 ## CI/CD
 Настроен GitHub Actions (.github/workflows/daily_run.yml).
 Запуск ежедневно в 06:00 МСК и вручную (workflow_dispatch).
-Отчет публикуется на GitHub Pages: https://github.com/[[MASK_3]]/[[MASK_4]]
+Отчет публикуется на GitHub Pages: https://github.com/terebok/[[MASK_4]]
 Уведомление о результате приходит в виде GitHub Issue с назначением исполнителя.
 ```
 
@@ -306,28 +306,33 @@ public class WebUi {
 
     /**
      * Обезличивает текст лога, заменяя чувствительные данные на метки.
+     *
+     * Важно:
+     *   - локальные пути, IP-адреса и email заменяются по шаблонам;
+     *   - ссылки на GitHub не трогаются;
+     *   - никакой привязки к номерам масок дампера ([[MASK_N]]) нет.
      */
     private static String obfuscateLog(String text) {
         if (text == null || text.isEmpty()) return text;
 
-        text = text.replace("[[MASK_3]]", "[[MASK]]");
-        text = text.replace("[[MASK_4]]", "[[MASK]]");
-        text = text.replace("[[MASK_5]]", "[[MASK]]");
-
+        // Заменяем корневой путь проекта на метку [[PROJECT_ROOT]]
         if (!projectRootPath.isEmpty()) {
             text = text.replace(projectRootPath, "[[PROJECT_ROOT]]");
             text = text.replace(projectRootPath.replace("\\", "/"), "[[PROJECT_ROOT]]");
             text = text.replace(projectRootPath.replace("/", "\\"), "[[PROJECT_ROOT]]");
         }
 
+        // Локальные пути вида [[LOCAL_PATH_3]]> [[LOCAL_PATH]]
         text = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[LOCAL_PATH]]"));
 
+        // IPv4-адреса -> [[IP]]
         text = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[IP]]"));
 
+        // Email -> [[EMAIL]]
         text = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[EMAIL]]"));
@@ -1412,11 +1417,11 @@ BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
 EXACT_MATCHES = sorted([
     r"[[MASK_1]]",
     "[[MASK_2]]",
-    "[[MASK_4]]",
     "[[MASK_5]]",
-    "[[MASK_3]]",
+    "[[MASK_2]]",
     "[[MASK_6]]",
-    "[[MASK_7]]"
+    "[[MASK_7]]",
+    "[[MASK_8]]"
 ], key=len, reverse=True)
 
 # Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
@@ -1426,9 +1431,15 @@ PATTERNS = [
     (r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b', 'IP')
 ]
 
+# [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
+# перед заменой масок они прячутся под временные токены, а после — возвращаются.
+# Изменение внесено ассистентом по запросу пользователя.
+GITHUB_URL_PATTERN = re.compile(r'https?://github\.com/[^\s"\'<>)]+')
+
+
 class Obfuscator:
     """Класс для замены чувствительных данных на уникальные метки."""
-    
+
     def __init__(self):
         # Словарь для хранения соответствий: "метка" -> "оригинальное значение"
         self.mapping = {}
@@ -1440,14 +1451,29 @@ class Obfuscator:
         if not text:
             return text
 
-        # 1. Замена точных совпадений из списка
+        # [AI-MARK] Шаг 1. Спрятать GitHub-ссылки под временные токены.
+        # Изменение внесено ассистентом по запросу пользователя.
+        github_urls = []
+
+        def hide_github(match):
+            github_urls.append(match.group(0))
+            return f"@@GITHUB_URL_{len(github_urls) - 1}@@"
+
+        text = GITHUB_URL_PATTERN.sub(hide_github, text)
+
+        # 2. Замена точных совпадений из списка
         for match in EXACT_MATCHES:
             if match in text:
                 text = text.replace(match, self._get_mask(match, "MASK"))
 
-        # 2. Замена по регулярным выражениям для общих категорий
+        # 3. Замена по регулярным выражениям для общих категорий
         for pattern, label in PATTERNS:
             text = re.sub(pattern, lambda m: self._get_mask(m.group(0), label), text)
+
+        # [AI-MARK] Шаг 4. Вернуть GitHub-ссылки как есть.
+        # Изменение внесено ассистентом по запросу пользователя.
+        for i, url in enumerate(github_urls):
+            text = text.replace(f"@@GITHUB_URL_{i}@@", url)
 
         return text
 
@@ -1457,7 +1483,7 @@ class Obfuscator:
         for k, v in self.mapping.items():
             if v == original:
                 return k
-        
+
         # Создаем новую уникальную метку
         mask = f"[[{label}_{self.counter}]]"
         self.mapping[mask] = original
@@ -1496,11 +1522,11 @@ def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_de
     for i, entry in enumerate(entries):
         connector = "└── " if i == len(entries) - 1 else "├── "
         suffix = "/" if entry.is_dir() else ""
-        
+
         # Обезличиваем имя текущего элемента (файла или папки)
         safe_name = obfuscator.mask_text(entry.name)
         lines.append(f"{prefix}{connector}{safe_name}{suffix}")
-        
+
         if entry.is_dir():
             extension = "    " if i == len(entries) - 1 else "│   "
             print_tree(entry, obfuscator, prefix + extension, max_depth, depth + 1, lines)
@@ -1515,7 +1541,7 @@ def main():
 
     out_lines = []
     out_lines.append("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ")
-    
+
     # Обезличиваем корневой путь в заголовке файла
     safe_root_str = obfuscator.mask_text(str(root))
     out_lines.append(f"# Корневой каталог: {safe_root_str}")
@@ -1544,7 +1570,7 @@ def main():
         # Пропускаем сам дамп и файл словаря, чтобы не зациклиться
         if path.resolve() == output_path or path.resolve() == MAPPING_FILE.resolve():
             continue
-        
+
         # Обезличиваем относительный путь файла в заголовке
         safe_rel = obfuscator.mask_text(rel.as_posix())
 
@@ -1576,7 +1602,7 @@ def main():
 
     # Сохраняем обезличенный дамп
     Path(OUTPUT_FILE).write_text("\n".join(out_lines), encoding="utf-8")
-    
+
     # Сохраняем словарь с оригинальными значениями для последующей расшифровки
     obfuscator.save_mapping(MAPPING_FILE)
 
@@ -1860,7 +1886,7 @@ paths:
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_8]]</aspectj.version>
+        <aspectj.version>[[IP_9]]</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -2345,13 +2371,13 @@ public class ProjectDumper {
 
     // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
     private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_9]]",
+            "[[MASK_10]]",
             "[[MASK_2]]",
-            "[[MASK_4]]",
             "[[MASK_5]]",
-            "[[MASK_3]]",
+            "[[MASK_2]]",
             "[[MASK_6]]",
-            "[[MASK_7]]"
+            "[[MASK_7]]",
+            "[[MASK_8]]"
     ));
 
     static {
@@ -2361,6 +2387,13 @@ public class ProjectDumper {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
     private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+");
     private static final Pattern IP_PATTERN = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b");
+
+    /**
+     * [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
+     * перед заменой масок они прячутся под временные токены, а после — возвращаются.
+     * Изменение внесено ассистентом по запросу пользователя.
+     */
+    private static final Pattern GITHUB_URL_PATTERN = Pattern.compile("https?://github\\.com/[^\\s\"'<>)]+");
 
     private final Map<String, String> mapping = new LinkedHashMap<>();
     private int counter = 1;
@@ -2529,9 +2562,27 @@ public class ProjectDumper {
         return false;
     }
 
+    /**
+     * [AI-MARK] Обезличивание текста.
+     * Ссылки на GitHub (https://github.com/...) не обезличиваются: перед заменой
+     * они временно подменяются токенами @@GITHUB_URL_N@@, а после замен — возвращаются.
+     * Изменение внесено ассистентом по запросу пользователя.
+     */
     private String maskText(String text, String defaultLabel) {
         if (text == null || text.isEmpty()) return text;
 
+        // Шаг 1. Спрятать GitHub-ссылки под временные токены.
+        List<String> githubUrls = new ArrayList<>();
+        Matcher gm = GITHUB_URL_PATTERN.matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (gm.find()) {
+            githubUrls.add(gm.group());
+            gm.appendReplacement(sb, Matcher.quoteReplacement("@@GITHUB_URL_" + (githubUrls.size() - 1) + "@@"));
+        }
+        gm.appendTail(sb);
+        text = sb.toString();
+
+        // Шаг 2. Обезличивание: точные совпадения и шаблоны.
         for (String match : EXACT_MATCHES) {
             if (text.contains(match)) {
                 text = text.replace(match, getMask(match, defaultLabel));
@@ -2541,6 +2592,11 @@ public class ProjectDumper {
         text = applyRegex(text, EMAIL_PATTERN, "EMAIL");
         text = applyRegex(text, LOCAL_PATH_PATTERN, "LOCAL_PATH");
         text = applyRegex(text, IP_PATTERN, "IP");
+
+        // Шаг 3. Вернуть GitHub-ссылки как есть.
+        for (int i = 0; i < githubUrls.size(); i++) {
+            text = text.replace("@@GITHUB_URL_" + i + "@@", githubUrls.get(i));
+        }
 
         return text;
     }
@@ -2809,10 +2865,10 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=[[MASK_4]]
-standard.username=[[MASK_6]]
-standard.password=[[MASK_7]]
-inventory.url=[[MASK_4]]/inventory.html
+base.url=https://www.saucedemo.com
+standard.username=standard_user
+standard.password=secret_sauce
+inventory.url=https://www.saucedemo.com/inventory.html
 products.title=Products
 ```
 
