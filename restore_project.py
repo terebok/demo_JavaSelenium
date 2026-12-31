@@ -40,11 +40,11 @@ def replace_masks(text: str, mapping: dict) -> str:
     """Заменяет все метки в тексте на оригинальные значения из словаря."""
     if not text or not mapping:
         return text
-    
+
     # Проходим по всем парам "метка: оригинал" и делаем замену
     for mask, original in mapping.items():
         text = text.replace(mask, original)
-        
+
     return text
 
 def parse_dump(text: str):
@@ -75,7 +75,7 @@ def parse_dump(text: str):
             path_str = raw_title
 
         i += 1
-        # Пропускаем открывающие ``` 
+        # Пропускаем открывающие ```
         if i < len(lines) and lines[i].lstrip().startswith("```"):
             i += 1
 
@@ -137,7 +137,7 @@ def main():
 
         # Восстанавливаем оригинальный путь файла
         real_rel_path = replace_masks(rel_path, mapping)
-        
+
         # Восстанавливаем оригинальное содержимое файла
         real_content = replace_masks(content, mapping)
 
@@ -152,7 +152,7 @@ def main():
         dst.parent.mkdir(parents=True, exist_ok=True)
         with open(dst, "w", encoding="utf-8", newline="\n") as f:
             f.write(real_content)
-            
+
         print(f"[OK  ] {real_rel_path}")
         created += 1
 

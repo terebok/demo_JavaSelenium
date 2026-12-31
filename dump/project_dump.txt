@@ -1,19 +1,14 @@
 # СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ
-# Корневой каталог: [[LOCAL_PATH_1]]
-# Сгенерировано: 2026-12-30 18:57:28
+# Корневой каталог: [[MASK_1]]
+# Сгенерировано: 2026-12-31 11:12:28
 ================================================================================
 
 ## ДЕРЕВО КАТАЛОГОВ
 ```text
-[[LOCAL_PATH_1]]/
+[[MASK_1]]/
 ├── .github/
 │   └── workflows/
 │       └── daily_run.yml
-├── dump/
-│   ├── project_dump.txt
-│   ├── project_dump_keys.txt
-│   ├── ProjectRestorer.java
-│   └── restore_project.py
 ├── src/
 │   ├── main/
 │   │   └── java/
@@ -127,7 +122,6 @@ jobs:
         env:
           # Токен для GitHub CLI
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 ```
 
 ### ФАЙЛ: .gitignore
@@ -154,7 +148,7 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя saucedemo-autotests. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя [[MASK_2]]. Проверка перехода на inventory.html, заголовка [[MASK_3]] и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
 
 ## Скриншоты в отчёте Allure
 В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.
@@ -282,7 +276,6 @@ public class WebUi {
         // Запускаем сервер.
         server.start();
         System.out.println("WebUI: http://localhost:8080");
-        System.out.println("Swagger UI: http://localhost:8080/swagger");
         // Блокируем основной поток, чтобы сервер работал бесконечно.
         Thread.currentThread().join();
     }
@@ -311,6 +304,11 @@ public class WebUi {
      *   - локальные пути, IP-адреса и email заменяются по шаблонам;
      *   - ссылки на GitHub не трогаются;
      *   - никакой привязки к номерам масок дампера ([[MASK_N]]) нет.
+     *
+     * [AI-MARK] Изменение внесено ассистентом по запросу пользователя:
+     * удалены замены [[MASK_3]], [[MASK_4]], [[MASK_5]] на [[MASK]];
+     * GitHub-ссылки не обезличиваются.
+     * Ответственность за изменение: ассистент.
      */
     private static String obfuscateLog(String text) {
         if (text == null || text.isEmpty()) return text;
@@ -322,7 +320,7 @@ public class WebUi {
             text = text.replace(projectRootPath.replace("/", "\\"), "[[PROJECT_ROOT]]");
         }
 
-        // Локальные пути вида [[LOCAL_PATH_2]]> [[LOCAL_PATH]]
+        // Локальные пути вида C:\... -> [[LOCAL_PATH]]
         text = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+")
                 .matcher(text)
                 .replaceAll(Matcher.quoteReplacement("[[LOCAL_PATH]]"));
@@ -669,7 +667,7 @@ public class WebUi {
 
                     String programFiles = System.getenv("ProgramFiles");
                     if (programFiles == null) {
-                        programFiles = "[[LOCAL_PATH_5]]";
+                        programFiles = "[[MASK_4]]";
                     }
                     String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
 
@@ -1011,389 +1009,6 @@ EXPOSE 8080
 CMD ["java", "WebUi.java"]
 ```
 
-### ФАЙЛ: dump/ProjectRestorer.java
-```
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-/**
- * 100% аналог restore_project.py на Java.
- * Восстанавливает проект из обезличенного дампа, используя словарь меток.
- */
-public class ProjectRestorer {
-
-    private static final Path DUMP_DIR = Paths.get("dump").toAbsolutePath().normalize();
-    private static final Path TARGET_DIR = Paths.get(".").toAbsolutePath().normalize();
-
-    private static final Path DUMP_FILE = DUMP_DIR.resolve("project_dump.txt");
-    private static final Path KEYS_FILE = DUMP_DIR.resolve("project_dump_keys.txt");
-
-    private static final String FILE_HEADER = "### ФАЙЛ:";
-    private static final String CONTENT_HEADER = "## СОДЕРЖИМОЕ ФАЙЛОВ";
-
-    static class ParsedFile {
-        String pathStr;
-        String marker;
-        String content;
-
-        public ParsedFile(String pathStr, String marker, String content) {
-            this.pathStr = pathStr;
-            this.marker = marker;
-            this.content = content;
-        }
-    }
-
-    public static void main(String[] args) {
-        try {
-            if (!Files.isRegularFile(DUMP_FILE)) {
-                System.err.println("Дамп не найден: " + DUMP_FILE);
-                System.exit(1);
-            }
-
-            Map<String, String> mapping = loadMapping(KEYS_FILE);
-            String text = Files.readString(DUMP_FILE, StandardCharsets.UTF_8);
-
-            List<ParsedFile> files = parseDump(text);
-
-            Files.createDirectories(TARGET_DIR);
-
-            int created = 0;
-            int skipped = 0;
-            int errors = 0;
-
-            for (ParsedFile file : files) {
-                if (file.marker != null && !file.marker.isEmpty()) {
-                    System.out.println("[SKIP] " + file.pathStr + "  (" + file.marker + ")");
-                    skipped++;
-                    continue;
-                }
-
-                String realRelPath = replaceMasks(file.pathStr, mapping);
-                String realContent = replaceMasks(file.content, mapping);
-
-                try {
-                    Path dst = safeTarget(TARGET_DIR, realRelPath);
-                    if (dst.getParent() != null) {
-                        Files.createDirectories(dst.getParent());
-                    }
-                    Files.writeString(dst, realContent, StandardCharsets.UTF_8);
-                    System.out.println("[OK  ] " + realRelPath);
-                    created++;
-                } catch (Exception e) {
-                    System.out.println("[ERR ] " + e.getMessage());
-                    errors++;
-                }
-            }
-
-            System.out.println("============================================================");
-            System.out.println("Создано файлов: " + created);
-            System.out.println("Пропущено:      " + skipped);
-            System.out.println("Ошибок:         " + errors);
-
-        } catch (Exception e) {
-            System.err.println("Критическая ошибка: " + e.getMessage());
-            System.exit(1);
-        }
-    }
-
-    private static Map<String, String> loadMapping(Path keysFile) throws IOException {
-        Map<String, String> mapping = new HashMap<>();
-        if (!Files.isRegularFile(keysFile)) {
-            System.out.println("Внимание: Файл ключей " + keysFile + " не найден. Метки не будут заменены.");
-            return mapping;
-        }
-
-        List<String> lines = Files.readAllLines(keysFile, StandardCharsets.UTF_8);
-        for (String line : lines) {
-            line = line.trim();
-            if (line.isEmpty() || line.startsWith("#") || line.startsWith("=")) {
-                continue;
-            }
-            int eqIdx = line.indexOf('=');
-            if (eqIdx != -1) {
-                String mask = line.substring(0, eqIdx).trim();
-                String original = line.substring(eqIdx + 1).trim();
-                mapping.put(mask, original);
-            }
-        }
-        return mapping;
-    }
-
-    private static String replaceMasks(String text, Map<String, String> mapping) {
-        if (text == null || text.isEmpty() || mapping.isEmpty()) {
-            return text;
-        }
-        for (Map.Entry<String, String> entry : mapping.entrySet()) {
-            text = text.replace(entry.getKey(), entry.getValue());
-        }
-        return text;
-    }
-
-    private static List<ParsedFile> parseDump(String text) throws IOException {
-        BufferedReader reader = new BufferedReader(new StringReader(text));
-        List<String> lines = new ArrayList<>();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            lines.add(line);
-        }
-
-        int start = -1;
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).trim().equals(CONTENT_HEADER)) {
-                start = i;
-                break;
-            }
-        }
-        if (start == -1) {
-            throw new RuntimeException("В дампе не найден раздел '## СОДЕРЖИМОЕ ФАЙЛОВ'");
-        }
-
-        List<ParsedFile> files = new ArrayList<>();
-        int i = start + 1;
-
-        while (i < lines.size()) {
-            String curLine = lines.get(i);
-            if (!curLine.startsWith(FILE_HEADER)) {
-                i++;
-                continue;
-            }
-
-            String rawTitle = curLine.substring(FILE_HEADER.length()).trim();
-            String pathStr = rawTitle;
-            String marker = null;
-
-            Matcher m = Pattern.compile("^(.*?)\\s*\\[(.*?)\\]\\s*$").matcher(rawTitle);
-            if (m.find()) {
-                pathStr = m.group(1).trim();
-                marker = m.group(2).trim();
-            }
-
-            i++;
-            if (i < lines.size() && lines.get(i).trim().startsWith("```")) {
-                i++;
-            }
-
-            StringBuilder contentSb = new StringBuilder();
-            boolean firstLine = true;
-
-            while (i < lines.size()) {
-                String cur = lines.get(i);
-                if (cur.trim().equals("```")) {
-                    int k = i + 1;
-                    while (k < lines.size() && lines.get(k).trim().isEmpty()) {
-                        k++;
-                    }
-                    if (k >= lines.size() || lines.get(k).startsWith(FILE_HEADER) || lines.get(k).startsWith("=")) {
-                        i++;
-                        while (i < lines.size() && lines.get(i).trim().isEmpty()) {
-                            i++;
-                        }
-                        break;
-                    }
-                }
-                if (!firstLine) {
-                    contentSb.append("\n");
-                }
-                contentSb.append(cur);
-                firstLine = false;
-                i++;
-            }
-
-            files.add(new ParsedFile(pathStr, marker, contentSb.toString()));
-        }
-
-        return files;
-    }
-
-    private static Path safeTarget(Path targetDir, String relPath) {
-        String normPath = relPath.replace("\\", "/").replaceFirst("^/+", "");
-
-        if (normPath.matches("^[A-Za-z]:.*")) {
-            throw new IllegalArgumentException("Абсолютный путь запрещён: " + relPath);
-        }
-
-        Path rel = Paths.get(normPath);
-        for (Path part : rel) {
-            if (part.toString().equals("..")) {
-                throw new IllegalArgumentException("Выход за пределы каталога запрещён: " + relPath);
-            }
-        }
-
-        Path dst = targetDir.resolve(rel).normalize().toAbsolutePath();
-        Path absTarget = targetDir.normalize().toAbsolutePath();
-
-        if (!dst.startsWith(absTarget)) {
-            throw new IllegalArgumentException("Путь вне целевого каталога: " + relPath);
-        }
-
-        return dst;
-    }
-}
-```
-
-### ФАЙЛ: dump/restore_project.py
-```
-#!/usr/bin/env python3
-"""Восстанавливает проект из дампа, расшифровывая метки обезличивания."""
-
-import re
-from pathlib import Path
-
-# ==== НАСТРОЙКИ ====
-
-DUMP_DIR = Path(__file__).resolve().parent
-TARGET_DIR = DUMP_DIR.parent
-
-DUMP_FILE = DUMP_DIR / "project_dump.txt"
-KEYS_FILE = DUMP_DIR / "project_dump_keys.txt"
-# ===================
-
-FILE_HEADER = "### ФАЙЛ:"
-CONTENT_HEADER = "## СОДЕРЖИМОЕ ФАЙЛОВ"
-
-def load_mapping(keys_file: Path) -> dict:
-    """Читает файл ключей и возвращает словарь для расшифровки меток."""
-    mapping = {}
-    if not keys_file.is_file():
-        print(f"Внимание: Файл ключей {keys_file} не найден. Метки не будут заменены.")
-        return mapping
-
-    for line in keys_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or line.startswith("="):
-            continue
-        if "=" in line:
-            mask, original = line.split("=", 1)
-            mapping[mask.strip()] = original.strip()
-    return mapping
-
-def replace_masks(text: str, mapping: dict) -> str:
-    """Заменяет все метки в тексте на оригинальные значения из словаря."""
-    if not text or not mapping:
-        return text
-    
-    for mask, original in mapping.items():
-        text = text.replace(mask, original)
-        
-    return text
-
-def parse_dump(text: str):
-    """Парсит текст дампа и извлекает пути файлов, маркеры и их содержимое."""
-    lines = text.splitlines()
-    try:
-        start = next(i for i, l in enumerate(lines) if l.strip() == CONTENT_HEADER)
-    except StopIteration:
-        raise SystemExit("В дампе не найден раздел '## СОДЕРЖИМОЕ ФАЙЛОВ'")
-
-    i = start + 1
-    files = []
-
-    while i < len(lines):
-        line = lines[i]
-        if not line.startswith(FILE_HEADER):
-            i += 1
-            continue
-
-        raw_title = line[len(FILE_HEADER):].strip()
-        marker = None
-        m = re.match(r"^(.*?)\s*\[(.*?)\]\s*$", raw_title)
-        if m:
-            path_str = m.group(1).strip()
-            marker = m.group(2).strip()
-        else:
-            path_str = raw_title
-
-        i += 1
-        if i < len(lines) and lines[i].lstrip().startswith("```"):
-            i += 1
-
-        content_lines = []
-        while i < len(lines):
-            cur = lines[i]
-            if cur == "```":
-                k = i + 1
-                while k < len(lines) and lines[k].strip() == "":
-                    k += 1
-                if k >= len(lines) or lines[k].startswith(FILE_HEADER) or lines[k].startswith("="):
-                    i += 1
-                    while i < len(lines) and lines[i].strip() == "":
-                        i += 1
-                    break
-            content_lines.append(cur)
-            i += 1
-
-        files.append((path_str, marker, "\n".join(content_lines)))
-
-    return files
-
-def safe_target(target_dir: Path, rel_path: str) -> Path:
-    """Проверяет безопасность пути, чтобы файлы не записались вне целевого каталога."""
-    rel_path = rel_path.replace("\\", "/").lstrip("/")
-    if re.match(r"^[A-Za-z]:", rel_path):
-        raise ValueError(f"Абсолютный путь запрещён: {rel_path}")
-    if ".." in Path(rel_path).parts:
-        raise ValueError(f"Выход за пределы каталога запрещён: {rel_path}")
-    dst = (target_dir / rel_path).resolve()
-    if target_dir.resolve() not in dst.parents and dst != target_dir.resolve():
-        raise ValueError(f"Путь вне целевого каталога: {rel_path}")
-    return dst
-
-def main():
-    dump_file = Path(DUMP_FILE)
-    keys_file = Path(KEYS_FILE)
-    target_dir = Path(TARGET_DIR)
-
-    if not dump_file.is_file():
-        raise SystemExit(f"Дамп не найден: {dump_file.resolve()}")
-
-    mapping = load_mapping(keys_file)
-
-    target_dir.mkdir(parents=True, exist_ok=True)
-    text = dump_file.read_text(encoding="utf-8", errors="replace")
-    files = parse_dump(text)
-
-    created = skipped = errors = 0
-
-    for rel_path, marker, content in files:
-        if marker:
-            print(f"[SKIP] {rel_path}  ({marker})")
-            skipped += 1
-            continue
-
-        real_rel_path = replace_masks(rel_path, mapping)
-        real_content = replace_masks(content, mapping)
-
-        try:
-            dst = safe_target(target_dir, real_rel_path)
-        except ValueError as e:
-            print(f"[ERR ] {e}")
-            errors += 1
-            continue
-
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        with open(dst, "w", encoding="utf-8", newline="\n") as f:
-            f.write(real_content)
-            
-        print(f"[OK  ] {real_rel_path}")
-        created += 1
-
-    print("=" * 60)
-    print(f"Создано файлов: {created}")
-    print(f"Пропущено:      {skipped}")
-    print(f"Ошибок:         {errors}")
-
-if __name__ == "__main__":
-    main()
-```
-
 ### ФАЙЛ: list_code_project.py
 ```
 import datetime
@@ -1405,54 +1020,70 @@ FOLDER_PATH = Path(__file__).resolve().parent
 OUTPUT_FILE = FOLDER_PATH / "project_dump.txt"
 MAPPING_FILE = FOLDER_PATH / "project_dump_keys.txt"
 
-# Список директорий, которые нужно игнорировать при обходе
-SKIP_DIRS = {"target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules"}
+# [AI-MARK]
+SKIP_DIRS = {"target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules", "dump"}
 
 # Список бинарных расширений, содержимое которых не нужно читать
 BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
                ".so", ".exe", ".dll", ".zip"}
 
-# Список конкретных данных для обезличивания.
-# Сортируем по убыванию длины, чтобы более длинные строки заменялись раньше коротких.
-EXACT_MATCHES = sorted([
-    r"[[MASK_1]]",
-    "[[MASK_6]]",
-    "[[MASK_5]]",
-    "[[MASK_5]]",
-    "[[MASK_6]]",
-    "[[MASK_7]]",
-    "[[MASK_8]]"
-], key=len, reverse=True)
+# [AI-MARK] Источник точных значений — существующий файл testdata.properties
+TESTDATA_FILE = "src/test/resources/testdata.properties"
 
-# Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
+# [AI-MARK]
 PATTERNS = [
     (r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', 'EMAIL'),
-    (r'[A-Za-z]:\\[^:*?"<>|\r\n]+', 'LOCAL_PATH'),
+    (r'[A-Za-z]:\\[^:*?"<>|\r\n]*\\[^:*?"<>|\r\n]+', 'LOCAL_PATH'),
     (r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b', 'IP')
 ]
 
-# [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
-# перед заменой масок они прячутся под временные токены, а после — возвращаются.
-# Изменение внесено ассистентом по запросу пользователя.
+# [AI-MARK]
 GITHUB_URL_PATTERN = re.compile(r'https?://github\.com/[^\s"\'<>)]+')
+
+
+def load_exact_matches(root: Path):
+    """[AI-MARK] Читает точные значения из testdata.properties."""
+    file = root / TESTDATA_FILE
+    if not file.is_file():
+        print(f"Внимание: файл {TESTDATA_FILE} не найден. Точные значения не маскируются.")
+        return []
+
+    values = []
+    for line in file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith("!"):
+            continue
+
+        if "=" in line:
+            _, value = line.split("=", 1)
+        elif ":" in line:
+            _, value = line.split(":", 1)
+        else:
+            continue
+
+        value = value.strip()
+        if value:
+            values.append(value)
+
+    values.sort(key=len, reverse=True)
+    return values
 
 
 class Obfuscator:
     """Класс для замены чувствительных данных на уникальные метки."""
 
-    def __init__(self):
-        # Словарь для хранения соответствий: "метка" -> "оригинальное значение"
+    def __init__(self, exact_matches):
         self.mapping = {}
-        # Счетчик для генерации уникальных меток
         self.counter = 1
+        # [AI-MARK] Точные значения берутся из testdata.properties, не из кода
+        self.exact_matches = exact_matches
 
     def mask_text(self, text: str) -> str:
         """Принимает текст, находит в нем секреты и заменяет их на метки."""
         if not text:
             return text
 
-        # [AI-MARK] Шаг 1. Спрятать GitHub-ссылки под временные токены.
-        # Изменение внесено ассистентом по запросу пользователя.
+        # [AI-MARK]
         github_urls = []
 
         def hide_github(match):
@@ -1461,31 +1092,42 @@ class Obfuscator:
 
         text = GITHUB_URL_PATTERN.sub(hide_github, text)
 
-        # 2. Замена точных совпадений из списка
-        for match in EXACT_MATCHES:
-            if match in text:
-                text = text.replace(match, self._get_mask(match, "MASK"))
-
-        # 3. Замена по регулярным выражениям для общих категорий
+        # [AI-MARK] Сначала пути и email, потом IP
         for pattern, label in PATTERNS:
-            text = re.sub(pattern, lambda m: self._get_mask(m.group(0), label), text)
+            if label == "IP":
+                continue
+            text = re.sub(pattern, lambda m: self._get_mask(m.group(0)), text)
 
-        # [AI-MARK] Шаг 4. Вернуть GitHub-ссылки как есть.
-        # Изменение внесено ассистентом по запросу пользователя.
+        # [AI-MARK]
+        ip_pattern = re.compile(r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')
+        out_lines = []
+        for line in text.split("\n"):
+            lower = line.lower()
+            if "version" in lower or "artifact" in lower:
+                out_lines.append(line)
+            else:
+                out_lines.append(ip_pattern.sub(lambda m: self._get_mask(m.group(0)), line))
+        text = "\n".join(out_lines)
+
+        # [AI-MARK] Точные совпадения из testdata.properties
+        for match in self.exact_matches:
+            if match in text:
+                text = text.replace(match, self._get_mask(match))
+
+        # [AI-MARK]
         for i, url in enumerate(github_urls):
             text = text.replace(f"@@GITHUB_URL_{i}@@", url)
 
         return text
 
-    def _get_mask(self, original: str, label: str) -> str:
+    # [AI-MARK]
+    def _get_mask(self, original: str) -> str:
         """Генерирует или возвращает существующую метку для оригинального значения."""
-        # Проверяем, есть ли уже метка для этого значения, чтобы не дублировать
         for k, v in self.mapping.items():
             if v == original:
                 return k
 
-        # Создаем новую уникальную метку
-        mask = f"[[{label}_{self.counter}]]"
+        mask = f"[[MASK_{self.counter}]]"
         self.mapping[mask] = original
         self.counter += 1
         return mask
@@ -1510,6 +1152,7 @@ def collect_files(root: Path):
         if path.is_file():
             yield path
 
+
 def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_depth: int = None,
                depth: int = 0, lines=None):
     """Рекурсивно строит дерево каталогов, обезличивая имена файлов и папок."""
@@ -1531,13 +1174,17 @@ def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_de
             extension = "    " if i == len(entries) - 1 else "│   "
             print_tree(entry, obfuscator, prefix + extension, max_depth, depth + 1, lines)
 
+
 def main():
     root = Path(FOLDER_PATH).resolve()
     if not root.is_dir():
         raise SystemExit(f"Ошибка: {root} не является каталогом")
 
+    # [AI-MARK] Загружаем точные значения из testdata.properties
+    exact_matches = load_exact_matches(root)
+
     # Инициализируем объект для обезличивания
-    obfuscator = Obfuscator()
+    obfuscator = Obfuscator(exact_matches)
 
     out_lines = []
     out_lines.append("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ")
@@ -1608,6 +1255,7 @@ def main():
 
     print(f"Готово: {count} файлов сохранено в {OUTPUT_FILE}")
     print(f"Словарь замен сохранен в {MAPPING_FILE}")
+
 
 if __name__ == "__main__":
     main()
@@ -1886,7 +1534,7 @@ paths:
         <testng.version>7.10.2</testng.version>
         <allure.version>2.29.1</allure.version>
         <restassured.version>5.5.0</restassured.version>
-        <aspectj.version>[[IP_9]]</aspectj.version>
+        <aspectj.version>1.9.22.1</aspectj.version>
         <surefire.version>3.2.5</surefire.version>
         <allure.maven.version>2.14.0</allure.maven.version>
     </properties>
@@ -2015,11 +1663,11 @@ def replace_masks(text: str, mapping: dict) -> str:
     """Заменяет все метки в тексте на оригинальные значения из словаря."""
     if not text or not mapping:
         return text
-    
+
     # Проходим по всем парам "метка: оригинал" и делаем замену
     for mask, original in mapping.items():
         text = text.replace(mask, original)
-        
+
     return text
 
 def parse_dump(text: str):
@@ -2050,7 +1698,7 @@ def parse_dump(text: str):
             path_str = raw_title
 
         i += 1
-        # Пропускаем открывающие ``` 
+        # Пропускаем открывающие ```
         if i < len(lines) and lines[i].lstrip().startswith("```"):
             i += 1
 
@@ -2112,7 +1760,7 @@ def main():
 
         # Восстанавливаем оригинальный путь файла
         real_rel_path = replace_masks(rel_path, mapping)
-        
+
         # Восстанавливаем оригинальное содержимое файла
         real_content = replace_masks(content, mapping)
 
@@ -2127,7 +1775,7 @@ def main():
         dst.parent.mkdir(parents=True, exist_ok=True)
         with open(dst, "w", encoding="utf-8", newline="\n") as f:
             f.write(real_content)
-            
+
         print(f"[OK  ] {real_rel_path}")
         created += 1
 
@@ -2346,6 +1994,7 @@ public class DriverFactory {
 package com.saucedemo.utils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
@@ -2361,42 +2010,31 @@ import java.util.regex.Pattern;
 
 public class ProjectDumper {
 
+    // [AI-MARK]
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
-            "target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules"
+            "target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules", "dump"
     ));
 
     private static final Set<String> BINARY_EXTS = new HashSet<>(Arrays.asList(
             ".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class", ".so", ".exe", ".dll", ".zip"
     ));
 
-    // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
-    private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[MASK_10]]",
-            "[[MASK_6]]",
-            "[[MASK_5]]",
-            "[[MASK_5]]",
-            "[[MASK_6]]",
-            "[[MASK_7]]",
-            "[[MASK_8]]"
-    ));
-
-    static {
-        EXACT_MATCHES.sort((a, b) -> Integer.compare(b.length(), a.length()));
-    }
+    // [AI-MARK] Источник точных значений — существующий файл testdata.properties
+    private static final String TESTDATA_FILE = "src/test/resources/testdata.properties";
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
-    private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+");
+
+    // [AI-MARK]
+    private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]*\\\\[^:*?\"<>|\\r\\n]+");
+
     private static final Pattern IP_PATTERN = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b");
 
-    /**
-     * [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
-     * перед заменой масок они прячутся под временные токены, а после — возвращаются.
-     * Изменение внесено ассистентом по запросу пользователя.
-     */
+    // [AI-MARK]
     private static final Pattern GITHUB_URL_PATTERN = Pattern.compile("https?://github\\.com/[^\\s\"'<>)]+");
 
     private final Map<String, String> mapping = new LinkedHashMap<>();
     private int counter = 1;
+    private final List<String> exactMatches = new ArrayList<>();
 
     public static void main(String[] args) {
         try {
@@ -2410,6 +2048,10 @@ public class ProjectDumper {
 
     public void generateDump() throws IOException {
         Path root = Paths.get("").toAbsolutePath().normalize();
+
+        // [AI-MARK] Точные значения читаются из testdata.properties
+        loadExactMatches(root);
+
         Path outputFile = root.resolve("dump/project_dump.txt");
         Path mappingFile = root.resolve("dump/project_dump_keys.txt");
 
@@ -2499,6 +2141,27 @@ public class ProjectDumper {
         Files.write(mappingFile, String.join("\n", keyLines).getBytes(StandardCharsets.UTF_8));
     }
 
+    // [AI-MARK] Загрузка точных значений из testdata.properties
+    private void loadExactMatches(Path root) throws IOException {
+        exactMatches.clear();
+        Path file = root.resolve(TESTDATA_FILE);
+        if (!Files.isRegularFile(file)) {
+            System.out.println("Внимание: файл " + TESTDATA_FILE + " не найден. Точные значения не маскируются.");
+            return;
+        }
+        Properties props = new Properties();
+        try (InputStream input = Files.newInputStream(file)) {
+            props.load(input);
+        }
+        for (String key : props.stringPropertyNames()) {
+            String value = props.getProperty(key);
+            if (value != null && !value.trim().isEmpty()) {
+                exactMatches.add(value.trim());
+            }
+        }
+        exactMatches.sort((a, b) -> Integer.compare(b.length(), a.length()));
+    }
+
     private void printTree(Path directory, String prefix, List<String> lines) throws IOException {
         List<Path> entries = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
@@ -2562,16 +2225,10 @@ public class ProjectDumper {
         return false;
     }
 
-    /**
-     * [AI-MARK] Обезличивание текста.
-     * Ссылки на GitHub (https://github.com/...) не обезличиваются: перед заменой
-     * они временно подменяются токенами @@GITHUB_URL_N@@, а после замен — возвращаются.
-     * Изменение внесено ассистентом по запросу пользователя.
-     */
+    // [AI-MARK]
     private String maskText(String text, String defaultLabel) {
         if (text == null || text.isEmpty()) return text;
 
-        // Шаг 1. Спрятать GitHub-ссылки под временные токены.
         List<String> githubUrls = new ArrayList<>();
         Matcher gm = GITHUB_URL_PATTERN.matcher(text);
         StringBuffer sb = new StringBuffer();
@@ -2582,18 +2239,17 @@ public class ProjectDumper {
         gm.appendTail(sb);
         text = sb.toString();
 
-        // Шаг 2. Обезличивание: точные совпадения и шаблоны.
-        for (String match : EXACT_MATCHES) {
+        // [AI-MARK] Сначала пути, email, IP — потом точные совпадения из testdata.properties
+        text = applyRegex(text, LOCAL_PATH_PATTERN);
+        text = applyRegex(text, EMAIL_PATTERN);
+        text = applyIpRegex(text);
+
+        for (String match : exactMatches) {
             if (text.contains(match)) {
-                text = text.replace(match, getMask(match, defaultLabel));
+                text = text.replace(match, getMask(match));
             }
         }
 
-        text = applyRegex(text, EMAIL_PATTERN, "EMAIL");
-        text = applyRegex(text, LOCAL_PATH_PATTERN, "LOCAL_PATH");
-        text = applyRegex(text, IP_PATTERN, "IP");
-
-        // Шаг 3. Вернуть GitHub-ссылки как есть.
         for (int i = 0; i < githubUrls.size(); i++) {
             text = text.replace("@@GITHUB_URL_" + i + "@@", githubUrls.get(i));
         }
@@ -2601,23 +2257,43 @@ public class ProjectDumper {
         return text;
     }
 
-    private String applyRegex(String text, Pattern pattern, String label) {
+    // [AI-MARK]
+    private String applyIpRegex(String text) {
+        String[] lines = text.split("\n", -1);
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            String lower = line.toLowerCase();
+            if (lower.contains("version") || lower.contains("artifact")) {
+                result.append(line);
+            } else {
+                result.append(applyRegex(line, IP_PATTERN));
+            }
+            if (i < lines.length - 1) {
+                result.append("\n");
+            }
+        }
+        return result.toString();
+    }
+
+    private String applyRegex(String text, Pattern pattern) {
         Matcher matcher = pattern.matcher(text);
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(getMask(matcher.group(), label)));
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(getMask(matcher.group())));
         }
         matcher.appendTail(sb);
         return sb.toString();
     }
 
-    private String getMask(String original, String label) {
+    // [AI-MARK]
+    private String getMask(String original) {
         for (Map.Entry<String, String> entry : mapping.entrySet()) {
             if (entry.getValue().equals(original)) {
                 return entry.getKey();
             }
         }
-        String mask = "[[" + label + "_" + counter + "]]";
+        String mask = "[[MASK_" + counter + "]]";
         mapping.put(mask, original);
         counter++;
         return mask;
@@ -2821,9 +2497,9 @@ public class LoginTest extends BaseTest {
     private static final By PAGE_TITLE = By.className("title");
     private static final By INVENTORY_LIST = By.className("inventory_list");
 
-    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_8]]")
+    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_2]]")
     @Story("TC-AUTH-001")
-    @Description("Открыть сайт, ввести стандартного пользователя, нажать Login, проверить переход на inventory.html и заголовок Products")
+    @Description("Открыть сайт, ввести стандартного пользователя, нажать Login, проверить переход на inventory.html и заголовок [[MASK_3]]")
     public void testSuccessfulLogin() {
         // Шаг 1: открыть страницу логина
         loginPage.open(props.getProperty("base.url"));
@@ -2849,7 +2525,7 @@ public class LoginTest extends BaseTest {
 
         // Шаг 6: проверить заголовок — подсвечиваем
         Assert.assertEquals(inventoryPage.getPageTitle(), props.getProperty("products.title"));
-        attachScreenshotWithHighlight(PAGE_TITLE, "06 — Проверен заголовок Products");
+        attachScreenshotWithHighlight(PAGE_TITLE, "06 — Проверен заголовок [[MASK_3]]");
 
         // Шаг 7: проверить отображение списка товаров — подсвечиваем
         Assert.assertTrue(inventoryPage.isInventoryListDisplayed());
@@ -2865,11 +2541,11 @@ allure.results.directory=target/allure-results
 
 ### ФАЙЛ: src/test/resources/testdata.properties
 ```
-base.url=https://www.saucedemo.com
-standard.username=standard_user
-standard.password=secret_sauce
-inventory.url=https://www.saucedemo.com/inventory.html
-products.title=Products
+base.url=[[MASK_6]]
+standard.username=[[MASK_2]]
+standard.password=[[MASK_7]]
+inventory.url=[[MASK_5]]
+products.title=[[MASK_3]]
 ```
 
 ### ФАЙЛ: task.txt
@@ -2921,4 +2597,4 @@ README.md
 ```
 
 ================================================================================
-# ИТОГО ФАЙЛОВ В ДАМПЕ: 23
+# ИТОГО ФАЙЛОВ В ДАМПЕ: 21

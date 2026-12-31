@@ -21,7 +21,7 @@ public class LoginTest extends BaseTest {
     private static final By PAGE_TITLE = By.className("title");
     private static final By INVENTORY_LIST = By.className("inventory_list");
 
-    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя [[MASK_8]]")
+    @Test(description = "TC-AUTH-001: Успешная авторизация пользователя standard_user")
     @Story("TC-AUTH-001")
     @Description("Открыть сайт, ввести стандартного пользователя, нажать Login, проверить переход на inventory.html и заголовок Products")
     public void testSuccessfulLogin() {

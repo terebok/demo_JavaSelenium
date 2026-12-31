@@ -7,54 +7,70 @@ FOLDER_PATH = Path(__file__).resolve().parent
 OUTPUT_FILE = FOLDER_PATH / "project_dump.txt"
 MAPPING_FILE = FOLDER_PATH / "project_dump_keys.txt"
 
-# Список директорий, которые нужно игнорировать при обходе
-SKIP_DIRS = {"target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules"}
+# [AI-MARK]
+SKIP_DIRS = {"target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules", "dump"}
 
 # Список бинарных расширений, содержимое которых не нужно читать
 BINARY_EXTS = {".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class",
                ".so", ".exe", ".dll", ".zip"}
 
-# Список конкретных данных для обезличивания.
-# Сортируем по убыванию длины, чтобы более длинные строки заменялись раньше коротких.
-EXACT_MATCHES = sorted([
-    r"[[MASK_1]]",
-    "[[MASK_2]]",
-    "[[MASK_6]]",
-    "[[MASK_4]]",
-    "[[MASK_3]]",
-    "[[MASK_7]]",
-    "[[MASK_8]]"
-], key=len, reverse=True)
+# [AI-MARK] Источник точных значений — существующий файл testdata.properties
+TESTDATA_FILE = "src/test/resources/testdata.properties"
 
-# Регулярные выражения для поиска общих категорий данных (email, локальные пути, IP)
+# [AI-MARK]
 PATTERNS = [
     (r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', 'EMAIL'),
-    (r'[A-Za-z]:\\[^:*?"<>|\r\n]+', 'LOCAL_PATH'),
+    (r'[A-Za-z]:\\[^:*?"<>|\r\n]*\\[^:*?"<>|\r\n]+', 'LOCAL_PATH'),
     (r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b', 'IP')
 ]
 
-# [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
-# перед заменой масок они прячутся под временные токены, а после — возвращаются.
-# Изменение внесено ассистентом по запросу пользователя.
+# [AI-MARK]
 GITHUB_URL_PATTERN = re.compile(r'https?://github\.com/[^\s"\'<>)]+')
+
+
+def load_exact_matches(root: Path):
+    """[AI-MARK] Читает точные значения из testdata.properties."""
+    file = root / TESTDATA_FILE
+    if not file.is_file():
+        print(f"Внимание: файл {TESTDATA_FILE} не найден. Точные значения не маскируются.")
+        return []
+
+    values = []
+    for line in file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith("!"):
+            continue
+
+        if "=" in line:
+            _, value = line.split("=", 1)
+        elif ":" in line:
+            _, value = line.split(":", 1)
+        else:
+            continue
+
+        value = value.strip()
+        if value:
+            values.append(value)
+
+    values.sort(key=len, reverse=True)
+    return values
 
 
 class Obfuscator:
     """Класс для замены чувствительных данных на уникальные метки."""
 
-    def __init__(self):
-        # Словарь для хранения соответствий: "метка" -> "оригинальное значение"
+    def __init__(self, exact_matches):
         self.mapping = {}
-        # Счетчик для генерации уникальных меток
         self.counter = 1
+        # [AI-MARK] Точные значения берутся из testdata.properties, не из кода
+        self.exact_matches = exact_matches
 
     def mask_text(self, text: str) -> str:
         """Принимает текст, находит в нем секреты и заменяет их на метки."""
         if not text:
             return text
 
-        # [AI-MARK] Шаг 1. Спрятать GitHub-ссылки под временные токены.
-        # Изменение внесено ассистентом по запросу пользователя.
+        # [AI-MARK]
         github_urls = []
 
         def hide_github(match):
@@ -63,31 +79,42 @@ class Obfuscator:
 
         text = GITHUB_URL_PATTERN.sub(hide_github, text)
 
-        # 2. Замена точных совпадений из списка
-        for match in EXACT_MATCHES:
-            if match in text:
-                text = text.replace(match, self._get_mask(match, "MASK"))
-
-        # 3. Замена по регулярным выражениям для общих категорий
+        # [AI-MARK] Сначала пути и email, потом IP
         for pattern, label in PATTERNS:
-            text = re.sub(pattern, lambda m: self._get_mask(m.group(0), label), text)
+            if label == "IP":
+                continue
+            text = re.sub(pattern, lambda m: self._get_mask(m.group(0)), text)
 
-        # [AI-MARK] Шаг 4. Вернуть GitHub-ссылки как есть.
-        # Изменение внесено ассистентом по запросу пользователя.
+        # [AI-MARK]
+        ip_pattern = re.compile(r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')
+        out_lines = []
+        for line in text.split("\n"):
+            lower = line.lower()
+            if "version" in lower or "artifact" in lower:
+                out_lines.append(line)
+            else:
+                out_lines.append(ip_pattern.sub(lambda m: self._get_mask(m.group(0)), line))
+        text = "\n".join(out_lines)
+
+        # [AI-MARK] Точные совпадения из testdata.properties
+        for match in self.exact_matches:
+            if match in text:
+                text = text.replace(match, self._get_mask(match))
+
+        # [AI-MARK]
         for i, url in enumerate(github_urls):
             text = text.replace(f"@@GITHUB_URL_{i}@@", url)
 
         return text
 
-    def _get_mask(self, original: str, label: str) -> str:
+    # [AI-MARK]
+    def _get_mask(self, original: str) -> str:
         """Генерирует или возвращает существующую метку для оригинального значения."""
-        # Проверяем, есть ли уже метка для этого значения, чтобы не дублировать
         for k, v in self.mapping.items():
             if v == original:
                 return k
 
-        # Создаем новую уникальную метку
-        mask = f"[[{label}_{self.counter}]]"
+        mask = f"[[MASK_{self.counter}]]"
         self.mapping[mask] = original
         self.counter += 1
         return mask
@@ -112,6 +139,7 @@ def collect_files(root: Path):
         if path.is_file():
             yield path
 
+
 def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_depth: int = None,
                depth: int = 0, lines=None):
     """Рекурсивно строит дерево каталогов, обезличивая имена файлов и папок."""
@@ -133,13 +161,17 @@ def print_tree(directory: Path, obfuscator: Obfuscator, prefix: str = "", max_de
             extension = "    " if i == len(entries) - 1 else "│   "
             print_tree(entry, obfuscator, prefix + extension, max_depth, depth + 1, lines)
 
+
 def main():
     root = Path(FOLDER_PATH).resolve()
     if not root.is_dir():
         raise SystemExit(f"Ошибка: {root} не является каталогом")
 
+    # [AI-MARK] Загружаем точные значения из testdata.properties
+    exact_matches = load_exact_matches(root)
+
     # Инициализируем объект для обезличивания
-    obfuscator = Obfuscator()
+    obfuscator = Obfuscator(exact_matches)
 
     out_lines = []
     out_lines.append("# СТРУКТУРА ПРОЕКТА ДЛЯ АНАЛИЗА ИИ")
@@ -210,6 +242,7 @@ def main():
 
     print(f"Готово: {count} файлов сохранено в {OUTPUT_FILE}")
     print(f"Словарь замен сохранен в {MAPPING_FILE}")
+
 
 if __name__ == "__main__":
     main()

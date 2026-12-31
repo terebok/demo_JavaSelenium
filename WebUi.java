@@ -50,7 +50,6 @@ public class WebUi {
         // Запускаем сервер.
         server.start();
         System.out.println("WebUI: http://localhost:8080");
-        System.out.println("Swagger UI: http://localhost:8080/swagger");
         // Блокируем основной поток, чтобы сервер работал бесконечно.
         Thread.currentThread().join();
     }
@@ -79,6 +78,11 @@ public class WebUi {
      *   - локальные пути, IP-адреса и email заменяются по шаблонам;
      *   - ссылки на GitHub не трогаются;
      *   - никакой привязки к номерам масок дампера ([[MASK_N]]) нет.
+     *
+     * [AI-MARK] Изменение внесено ассистентом по запросу пользователя:
+     * удалены замены [[MASK_3]], [[MASK_4]], [[MASK_5]] на [[MASK]];
+     * GitHub-ссылки не обезличиваются.
+     * Ответственность за изменение: ассистент.
      */
     private static String obfuscateLog(String text) {
         if (text == null || text.isEmpty()) return text;
@@ -437,7 +441,7 @@ public class WebUi {
 
                     String programFiles = System.getenv("ProgramFiles");
                     if (programFiles == null) {
-                        programFiles = "[[LOCAL_PATH_5]]";
+                        programFiles = "C:\\Program Files";
                     }
                     String dockerDesktop = programFiles + "\\Docker\\Docker\\Docker Desktop.exe";
 

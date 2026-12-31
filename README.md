@@ -11,7 +11,7 @@ API
 * API-тест API-001: Проверка доступности главной страницы SauceDemo через HTTP GET с использованием библиотеки Rest Assured. Проверка кода ответа 200 и наличия текста Swag Labs. Разметка: @Epic, @Feature, @Story.
 
 UI
-* UI-тест TC-AUTH-001: Успешная авторизация пользователя saucedemo-autotests. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
+* UI-тест TC-AUTH-001: Успешная авторизация пользователя standard_user. Проверка перехода на inventory.html, заголовка Products и отображения списка товаров. Разметка: @Epic, @Feature, @Story, @Description.
 
 ## Скриншоты в отчёте Allure
 В UI-тестах скриншоты экрана прикрепляются к отчёту Allure.

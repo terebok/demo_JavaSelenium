@@ -1,6 +1,7 @@
 package com.saucedemo.utils;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
@@ -16,42 +17,31 @@ import java.util.regex.Pattern;
 
 public class ProjectDumper {
 
+    // [AI-MARK]
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
-            "target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules"
+            "target", ".idea", ".allure", ".git", ".venv", "venv", "node_modules", "dump"
     ));
 
     private static final Set<String> BINARY_EXTS = new HashSet<>(Arrays.asList(
             ".png", ".gif", ".jpg", ".jpeg", ".ico", ".jar", ".class", ".so", ".exe", ".dll", ".zip"
     ));
 
-    // Список конкретных данных для обезличивания (отсортирован по убыванию длины)
-    private static final List<String> EXACT_MATCHES = new ArrayList<>(Arrays.asList(
-            "[[LOCAL_PATH_10]]",
-            "[[MASK_2]]",
-            "[[MASK_6]]",
-            "[[MASK_4]]",
-            "[[MASK_3]]",
-            "[[MASK_7]]",
-            "[[MASK_8]]"
-    ));
-
-    static {
-        EXACT_MATCHES.sort((a, b) -> Integer.compare(b.length(), a.length()));
-    }
+    // [AI-MARK] Источник точных значений — существующий файл testdata.properties
+    private static final String TESTDATA_FILE = "src/test/resources/testdata.properties";
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
-    private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]+");
+
+    // [AI-MARK]
+    private static final Pattern LOCAL_PATH_PATTERN = Pattern.compile("[A-Za-z]:\\\\[^:*?\"<>|\\r\\n]*\\\\[^:*?\"<>|\\r\\n]+");
+
     private static final Pattern IP_PATTERN = Pattern.compile("\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b");
 
-    /**
-     * [AI-MARK] Шаблон ссылки на GitHub. Такие ссылки не обезличиваются:
-     * перед заменой масок они прячутся под временные токены, а после — возвращаются.
-     * Изменение внесено ассистентом по запросу пользователя.
-     */
+    // [AI-MARK]
     private static final Pattern GITHUB_URL_PATTERN = Pattern.compile("https?://github\\.com/[^\\s\"'<>)]+");
 
     private final Map<String, String> mapping = new LinkedHashMap<>();
     private int counter = 1;
+    private final List<String> exactMatches = new ArrayList<>();
 
     public static void main(String[] args) {
         try {
@@ -65,6 +55,10 @@ public class ProjectDumper {
 
     public void generateDump() throws IOException {
         Path root = Paths.get("").toAbsolutePath().normalize();
+
+        // [AI-MARK] Точные значения читаются из testdata.properties
+        loadExactMatches(root);
+
         Path outputFile = root.resolve("dump/project_dump.txt");
         Path mappingFile = root.resolve("dump/project_dump_keys.txt");
 
@@ -154,6 +148,27 @@ public class ProjectDumper {
         Files.write(mappingFile, String.join("\n", keyLines).getBytes(StandardCharsets.UTF_8));
     }
 
+    // [AI-MARK] Загрузка точных значений из testdata.properties
+    private void loadExactMatches(Path root) throws IOException {
+        exactMatches.clear();
+        Path file = root.resolve(TESTDATA_FILE);
+        if (!Files.isRegularFile(file)) {
+            System.out.println("Внимание: файл " + TESTDATA_FILE + " не найден. Точные значения не маскируются.");
+            return;
+        }
+        Properties props = new Properties();
+        try (InputStream input = Files.newInputStream(file)) {
+            props.load(input);
+        }
+        for (String key : props.stringPropertyNames()) {
+            String value = props.getProperty(key);
+            if (value != null && !value.trim().isEmpty()) {
+                exactMatches.add(value.trim());
+            }
+        }
+        exactMatches.sort((a, b) -> Integer.compare(b.length(), a.length()));
+    }
+
     private void printTree(Path directory, String prefix, List<String> lines) throws IOException {
         List<Path> entries = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
@@ -217,16 +232,10 @@ public class ProjectDumper {
         return false;
     }
 
-    /**
-     * [AI-MARK] Обезличивание текста.
-     * Ссылки на GitHub (https://github.com/...) не обезличиваются: перед заменой
-     * они временно подменяются токенами @@GITHUB_URL_N@@, а после замен — возвращаются.
-     * Изменение внесено ассистентом по запросу пользователя.
-     */
+    // [AI-MARK]
     private String maskText(String text, String defaultLabel) {
         if (text == null || text.isEmpty()) return text;
 
-        // Шаг 1. Спрятать GitHub-ссылки под временные токены.
         List<String> githubUrls = new ArrayList<>();
         Matcher gm = GITHUB_URL_PATTERN.matcher(text);
         StringBuffer sb = new StringBuffer();
@@ -237,18 +246,17 @@ public class ProjectDumper {
         gm.appendTail(sb);
         text = sb.toString();
 
-        // Шаг 2. Обезличивание: точные совпадения и шаблоны.
-        for (String match : EXACT_MATCHES) {
+        // [AI-MARK] Сначала пути, email, IP — потом точные совпадения из testdata.properties
+        text = applyRegex(text, LOCAL_PATH_PATTERN);
+        text = applyRegex(text, EMAIL_PATTERN);
+        text = applyIpRegex(text);
+
+        for (String match : exactMatches) {
             if (text.contains(match)) {
-                text = text.replace(match, getMask(match, defaultLabel));
+                text = text.replace(match, getMask(match));
             }
         }
 
-        text = applyRegex(text, EMAIL_PATTERN, "EMAIL");
-        text = applyRegex(text, LOCAL_PATH_PATTERN, "LOCAL_PATH");
-        text = applyRegex(text, IP_PATTERN, "IP");
-
-        // Шаг 3. Вернуть GitHub-ссылки как есть.
         for (int i = 0; i < githubUrls.size(); i++) {
             text = text.replace("@@GITHUB_URL_" + i + "@@", githubUrls.get(i));
         }
@@ -256,23 +264,43 @@ public class ProjectDumper {
         return text;
     }
 
-    private String applyRegex(String text, Pattern pattern, String label) {
+    // [AI-MARK]
+    private String applyIpRegex(String text) {
+        String[] lines = text.split("\n", -1);
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            String lower = line.toLowerCase();
+            if (lower.contains("version") || lower.contains("artifact")) {
+                result.append(line);
+            } else {
+                result.append(applyRegex(line, IP_PATTERN));
+            }
+            if (i < lines.length - 1) {
+                result.append("\n");
+            }
+        }
+        return result.toString();
+    }
+
+    private String applyRegex(String text, Pattern pattern) {
         Matcher matcher = pattern.matcher(text);
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(getMask(matcher.group(), label)));
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(getMask(matcher.group())));
         }
         matcher.appendTail(sb);
         return sb.toString();
     }
 
-    private String getMask(String original, String label) {
+    // [AI-MARK]
+    private String getMask(String original) {
         for (Map.Entry<String, String> entry : mapping.entrySet()) {
             if (entry.getValue().equals(original)) {
                 return entry.getKey();
             }
         }
-        String mask = "[[" + label + "_" + counter + "]]";
+        String mask = "[[MASK_" + counter + "]]";
         mapping.put(mask, original);
         counter++;
         return mask;
